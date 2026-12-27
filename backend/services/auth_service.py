@@ -14,7 +14,7 @@ from fastapi import Depends, HTTPException, Request
 from google.auth import jwt as google_jwt
 
 # The public name of the app. Change it here and in NEXT_PUBLIC_APP_NAME on Vercel.
-APP_NAME = os.getenv("APP_NAME", "NutriScan")
+APP_NAME = os.getenv("APP_NAME", "Platewink")
 
 FIREBASE_PROJECT_ID = os.getenv("FIREBASE_PROJECT_ID", "nutriscan-ai-e6e8f")
 CERTS_URL = "https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com"

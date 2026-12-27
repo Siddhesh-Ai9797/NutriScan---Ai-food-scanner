@@ -2,17 +2,17 @@
 
 Everything new is off or harmless until you set it up here. Do the parts in order.
 
-## 0. Pick a new name first
+## 0. Finish the name change
 
-Do not launch as NutriScan. Several calorie apps on Google Play already use the name, one of them with more than 100,000 downloads, and NUTRISCAN is a registered US trademark for nutrition software (registration 5630332). Search the name you like on Google Play, the App Store and tmsearch.uspto.gov, and ask a lawyer.
+The app is now called Platewink. On December 27, 2026 the exact name had no US trademark record, platewink.com was not registered, and a web search found no app using it. That is not a legal check. Search it on Google Play and the App Store yourself, and ask a lawyer.
 
-Then change it in these places:
+The name and the app id `com.siddheshpatil.platewink` are already the defaults in the code. What is left:
 
-- `NEXT_PUBLIC_APP_NAME` on Vercel and `APP_NAME` on Railway
-- `appName` and `appId` in `android/gradle.properties`, and `NEXT_PUBLIC_ANDROID_PACKAGE` on Vercel
-- `siteHost` in the same file and `APP_URL` on Railway, if the web address changes
-- The Firebase project's public name, which appears in its emails
-- The picture `store/feature-graphic-1024x500.png` and the text in part 5
+- If `NEXT_PUBLIC_APP_NAME` or `NEXT_PUBLIC_ANDROID_PACKAGE` is set on Vercel, or `APP_NAME` on Railway, update or delete it, because it overrides the code
+- Change the Firebase project's public name to Platewink. It appears in the emails Firebase sends
+- If you buy a new web address, set `siteHost` in `android/gradle.properties` and `APP_URL` on Railway, and add the address to the allowed domains in Firebase sign-in
+
+The AWS table, the photo bucket, the Firebase project id and the GitHub repository keep their old names. Users do not see them in the app, and renaming them could break it.
 
 ## 1. Before merging
 
@@ -53,7 +53,7 @@ Leave `BILLING` unset until all of this is done and tested.
 | `FREE_SCANS_PER_DAY` | `3` by default |
 | `PRO_SCANS_PER_DAY` | `30` by default |
 | `USERS_TABLE` | `nutriscan-users` by default |
-| `APP_NAME` | The new name |
+| `APP_NAME` | `Platewink` by default |
 | `BILLING` | `on`, last |
 
 The app reads the price from Stripe and Google Play, so set the same price in both.
@@ -69,13 +69,13 @@ The app reads the price from Stripe and Google Play, so set the same price in bo
 
 ## 5. Store listing
 
-**Name:** NutriScan: AI Food Scanner
+**Name:** Platewink: AI Food Scanner
 
 **Short description:** Take a photo of your meal and see its estimated calories and macros.
 
 **Full description:**
 
-> Take a photo of your meal. NutriScan finds the foods on your plate and estimates calories, protein, carbs and fat. If it gets a food wrong, type the right name and the numbers update.
+> Take a photo of your meal. Platewink finds the foods on your plate and estimates calories, protein, carbs and fat. If it gets a food wrong, type the right name and the numbers update.
 >
 > - Scan home cooked and restaurant meals from many cuisines
 > - Track calories, protein and water each day
@@ -84,7 +84,7 @@ The app reads the price from Stripe and Google Play, so set the same price in bo
 > - Ask NutriCoach about the meals you logged
 > - Scan a restaurant menu for dishes that fit your day
 >
-> NutriScan gives AI estimates, not medical advice. Do not use it to check for allergens.
+> Platewink gives AI estimates, not medical advice. Do not use it to check for allergens.
 
 Images are in `store/`. Take phone screenshots from the live app with a test account.
 

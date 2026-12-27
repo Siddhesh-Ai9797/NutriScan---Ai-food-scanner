@@ -31,7 +31,7 @@ def _start_crash_alerts():
 _start_crash_alerts()
 
 app = FastAPI(
-    title       = "NutriScan AI",
+    title       = APP_NAME,
     description = "AI-powered food nutrition scanner with personalized coaching.",
     version     = "2.0.0",
 )

@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// NutriScan Firestore security rules.
+// Platewink Firestore security rules.
 // Paste into Firebase console → Firestore Database → Rules, then Publish.
 //
 // Every user can only read and change their own meals, profile and water log.
