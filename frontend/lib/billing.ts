@@ -1,5 +1,8 @@
 import { apiFetch, throwIfFailed } from "./api"
 
+export type PlanId = "month" | "year"
+export type PlanOption = { id: PlanId; value: number; currency: string; label: string }
+
 export type BillingStatus = {
   enabled: boolean
   plan: "free" | "pro"
@@ -7,16 +10,18 @@ export type BillingStatus = {
   renews?: boolean
   expires_at?: number | null
   scans_used?: number
-  scans_limit?: number | null
-  web_price?: { amount: number; currency: string; interval: string } | null
-  play_product?: string | null
+  scans_limit?: number
+  free_scans?: number
+  pro_scans?: number
+  web_prices?: Partial<Record<PlanId, { amount: number; currency: string }>>
+  play_products?: Partial<Record<PlanId, string>>
   play_account?: string
 }
 
 const PLAY = "https://play.google.com/billing"
 
 type DigitalGoodsService = {
-  getDetails(ids: string[]): Promise<{ itemId: string; price: { currency: string; value: string }; subscriptionPeriod?: string }[]>
+  getDetails(ids: string[]): Promise<{ itemId: string; price: { currency: string; value: string } }[]>
   listPurchases(): Promise<{ itemId: string; purchaseToken: string }[]>
 }
 
@@ -57,25 +62,47 @@ function formatPrice(value: number, currency: string): string {
   return new Intl.NumberFormat(undefined, { style: "currency", currency: currency.toUpperCase() }).format(value)
 }
 
-const PERIODS: Record<string, string> = { P1W: "week", P1M: "month", P3M: "3 months", P6M: "6 months", P1Y: "year" }
+const PLAN_IDS: PlanId[] = ["year", "month"]
 
-// Text such as "$4.99 per month", read from Google Play or Stripe. Null when buying is not possible here.
-export async function priceLabel(status: BillingStatus): Promise<string | null> {
+// Plans that can be bought here, with prices from Google Play or Stripe. Empty when buying is not possible.
+export async function planOptions(status: BillingStatus): Promise<PlanOption[]> {
+  const option = (id: PlanId, value: number, currency: string): PlanOption => (
+    { id, value, currency, label: `${formatPrice(value, currency)} per ${id}` }
+  )
   if (inAndroidApp()) {
     const service = await playService()
-    if (!service || !status.play_product) return null
-    const [item] = await service.getDetails([status.play_product])
-    if (!item) return null
-    return `${formatPrice(Number(item.price.value), item.price.currency)} per ${PERIODS[item.subscriptionPeriod ?? "P1M"] ?? "period"}`
+    const products = status.play_products ?? {}
+    const ids = PLAN_IDS.filter((id) => products[id])
+    if (!service || !ids.length) return []
+    const items = await service.getDetails(ids.map((id) => products[id]!))
+    return ids.flatMap((id) => {
+      const item = items.find((i) => i.itemId === products[id])
+      return item ? [option(id, Number(item.price.value), item.price.currency)] : []
+    })
   }
-  const p = status.web_price
-  if (!p) return null
-  const digits = new Intl.NumberFormat("en", { style: "currency", currency: p.currency.toUpperCase() }).resolvedOptions().maximumFractionDigits ?? 2
-  return `${formatPrice(p.amount / 10 ** digits, p.currency)} per ${p.interval}`
+  return PLAN_IDS.flatMap((id) => {
+    const p = status.web_prices?.[id]
+    if (!p) return []
+    const digits = new Intl.NumberFormat("en", { style: "currency", currency: p.currency.toUpperCase() }).resolvedOptions().maximumFractionDigits ?? 2
+    return [option(id, p.amount / 10 ** digits, p.currency)]
+  })
 }
 
-async function openStripe(path: "/billing/checkout" | "/billing/portal"): Promise<void> {
-  const response = await apiFetch(path, { method: "POST" })
+// How much cheaper the yearly plan is than 12 months, in whole percent.
+export function yearlySaving(options: PlanOption[]): number {
+  const month = options.find((o) => o.id === "month")
+  const year = options.find((o) => o.id === "year")
+  return month && year && month.currency === year.currency
+    ? Math.max(Math.floor((1 - year.value / (month.value * 12)) * 100), 0)
+    : 0
+}
+
+async function openStripe(path: "/billing/checkout" | "/billing/portal", body: object = {}): Promise<void> {
+  const response = await apiFetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  })
   await throwIfFailed(response)
   window.location.assign((await response.json()).url)
 }
@@ -91,14 +118,15 @@ async function confirmPlayPurchase(purchaseToken: string): Promise<boolean> {
 }
 
 // Returns true when the plan is active now. On the web it leaves for Stripe instead.
-export async function buyPro(status: BillingStatus): Promise<boolean> {
+export async function buyPro(status: BillingStatus, plan: PlanId): Promise<boolean> {
   if (!inAndroidApp()) {
-    await openStripe("/billing/checkout")
+    await openStripe("/billing/checkout", { plan })
     return false
   }
-  if (!status.play_product) throw new Error("Payments are not available yet.")
+  const sku = status.play_products?.[plan]
+  if (!sku) throw new Error("Payments are not available yet.")
   const request = new PaymentRequest(
-    [{ supportedMethods: PLAY, data: { sku: status.play_product, obfuscatedAccountId: status.play_account } }],
+    [{ supportedMethods: PLAY, data: { sku, obfuscatedAccountId: status.play_account } }],
     { total: { label: "Total", amount: { currency: "USD", value: "0" } } },
   )
   let answer: PaymentResponse

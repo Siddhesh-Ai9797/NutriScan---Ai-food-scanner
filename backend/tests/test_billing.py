@@ -79,7 +79,7 @@ def test_billing_off_leaves_everything_open(client, user_headers, scanner):
 
 
 def test_checkout_refused_while_off(client, user_headers):
-    assert client.post("/billing/checkout", headers=user_headers).status_code == 503
+    assert client.post("/billing/checkout", json={}, headers=user_headers).status_code == 503
 
 
 # ── Free plan ─────────────────────────────────────────────────────────────
@@ -103,9 +103,10 @@ def test_coach_and_menu_need_pro(client, user_headers, billing_enabled):
     assert client.post("/scan-menu", files={"file": ("m.jpg", b"x", "image/jpeg")}, headers=user_headers).status_code == 402
 
 
-def test_pro_has_no_daily_limit(client, user_headers, billing_enabled, scanner):
+def test_pro_gets_the_higher_daily_limit(client, user_headers, billing_enabled, scanner, monkeypatch):
+    monkeypatch.setenv("PRO_SCANS_PER_DAY", "5")
     make_pro()
-    assert all(scan(client, user_headers).status_code == 200 for _ in range(5))
+    assert [scan(client, user_headers).status_code for _ in range(6)] == [200] * 5 + [429]
 
 
 def test_admin_is_never_blocked(client, admin_headers, billing_enabled, scanner):
@@ -145,7 +146,7 @@ def send_webhook(client, kind, obj, secret="whsec_x"):
 
 
 def test_payment_unlocks_and_cancel_locks(client, user_headers, stripe_on, monkeypatch):
-    monkeypatch.setattr(billing, "stripe_price", lambda: None)
+    monkeypatch.setattr(billing, "web_prices", dict)
     stripe_on["sub_1"] = subscription()
     assert send_webhook(client, "checkout.session.completed", {"object": "checkout.session", "subscription": "sub_1"}).status_code == 200
     body = client.get("/billing/status", headers=user_headers).json()
@@ -178,7 +179,22 @@ def test_late_webhook_does_not_bring_back_a_deleted_account(client, stripe_on):
 
 def test_no_second_checkout_for_pro_users(client, user_headers, stripe_on):
     make_pro()
-    assert client.post("/billing/checkout", headers=user_headers).status_code == 409
+    assert client.post("/billing/checkout", json={}, headers=user_headers).status_code == 409
+
+
+def test_checkout_uses_the_chosen_plan(client, user_headers, stripe_on, monkeypatch):
+    import stripe
+    used = []
+
+    def create(**params):
+        used.append(params["line_items"][0]["price"])
+        return {"url": "https://stripe.example"}
+    monkeypatch.setattr(stripe.checkout.Session, "create", create)
+    assert client.post("/billing/checkout", json={"plan": "year"}, headers=user_headers).status_code == 409
+    monkeypatch.setenv("STRIPE_YEARLY_PRICE_ID", "price_y")
+    for plan in ("month", "year"):
+        assert client.post("/billing/checkout", json={"plan": plan}, headers=user_headers).status_code == 200
+    assert used == ["price_x", "price_y"]
 
 
 # ── Google Play ───────────────────────────────────────────────────────────
@@ -219,6 +235,13 @@ def test_play_purchase_cannot_be_shared(client, user_headers, admin_headers, pla
     assert buy(client, admin_headers).status_code == 409
     del play_on["purchase"]["externalAccountIdentifiers"]
     assert buy(client, admin_headers).status_code == 409
+
+
+def test_yearly_play_plan_is_acknowledged_as_yearly(client, user_headers, play_on, monkeypatch):
+    monkeypatch.setenv("GOOGLE_PLAY_YEARLY_PRODUCT_ID", "nutriscan_pro_yearly")
+    play_on["purchase"]["lineItems"][0]["productId"] = "nutriscan_pro_yearly"
+    assert buy(client, user_headers).json() == {"active": True}
+    assert "subscriptions/nutriscan_pro_yearly/" in play_on["calls"][-1][1]
 
 
 def test_wrong_product_does_not_unlock(client, user_headers, play_on):

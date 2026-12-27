@@ -1,10 +1,11 @@
 import type { MetadataRoute } from "next"
+import { APP_NAME } from "@/lib/site"
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "NutriScan",
-    short_name: "NutriScan",
+    name: APP_NAME,
+    short_name: APP_NAME,
     description: "Take a photo of a meal to estimate its calories and macros.",
     start_url: "/",
     display: "standalone",

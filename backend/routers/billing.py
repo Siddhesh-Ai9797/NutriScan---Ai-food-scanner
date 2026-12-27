@@ -1,6 +1,8 @@
 from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 from services import billing_service, play_service
@@ -29,12 +31,16 @@ async def status(uid: str = Depends(require_user)):
     return await _run(billing_service.status, uid)
 
 
+class CheckoutRequest(BaseModel):
+    plan: Literal["month", "year"] = "month"
+
+
 @router.post("/checkout", dependencies=[Depends(rate_limit("checkout", 10))])
-async def checkout(request: Request, uid: str = Depends(require_user)):
+async def checkout(request: Request, choice: CheckoutRequest, uid: str = Depends(require_user)):
     """Starts a card payment on the website. Returns the Stripe page to open."""
     if not billing_service.billing_on() or not billing_service.stripe_ready():
         raise HTTPException(status_code=503, detail=NOT_ON)
-    return {"url": await _run(billing_service.create_checkout, uid, request.state.claims.get("email"))}
+    return {"url": await _run(billing_service.create_checkout, uid, request.state.claims.get("email"), choice.plan)}
 
 
 @router.post("/portal", dependencies=[Depends(rate_limit("checkout", 10))])

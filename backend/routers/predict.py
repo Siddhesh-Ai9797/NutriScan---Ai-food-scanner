@@ -7,7 +7,7 @@ from fastapi.concurrency import run_in_threadpool
 
 from services import metrics_service
 from services.auth_service import rate_limit, require_user
-from services.billing_service import return_free_scan, scan_allowance
+from services.billing_service import return_scan, scan_allowance
 from services.cache_service import CACHE_ON, photo_cache, photo_key
 from services.guardrail_service import food_gate, NotFoodPhoto, NOT_FOOD_MESSAGE
 from services.image_service import normalize_image, ImageError, NOT_AN_IMAGE
@@ -48,10 +48,10 @@ async def predict(request: Request, file: UploadFile = File(...), uid: str = Dep
     status_code = 200
     try:
         result = await _predict(file, trace, uid)
-        # A scan that found nothing does not use up a free scan.
-        free_scan = getattr(request.state, "free_scan", None)
-        if result["status"] == "unknown" and free_scan:
-            await run_in_threadpool(return_free_scan, free_scan)
+        # A scan that found nothing does not count.
+        scan_key = getattr(request.state, "scan_key", None)
+        if result["status"] == "unknown" and scan_key:
+            await run_in_threadpool(return_scan, scan_key)
         return result
     except HTTPException as e:
         status_code = e.status_code

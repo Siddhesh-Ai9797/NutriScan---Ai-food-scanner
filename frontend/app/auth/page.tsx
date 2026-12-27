@@ -7,6 +7,7 @@ import { Loader2 } from "lucide-react"
 import { useAuth } from "@/lib/auth"
 import { Button } from "@/components/ui/button"
 import { Logo } from "@/components/nutriscan/logo"
+import { APP_NAME } from "@/lib/site"
 
 type Mode = "login" | "signup" | "reset"
 
@@ -145,7 +146,7 @@ export default function AuthPage() {
               <span>
                 I am 13 or older and agree to the <Link href="/terms" className="font-semibold text-primary">terms</Link> and
                 the <Link href="/privacy" className="font-semibold text-primary">privacy policy</Link>. My food photos are
-                sent to OpenAI for analysis and may help train NutriScan.
+                sent to OpenAI for analysis and may help train {APP_NAME}.
               </span>
             </label>
           )}

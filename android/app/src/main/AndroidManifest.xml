@@ -52,7 +52,7 @@
 
         <!-- Lets the website ask Google Play about prices and purchases. -->
         <service
-            android:name=".BillingDelegationService"
+            android:name="com.siddheshpatil.nutriscan.BillingDelegationService"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.support.customtabs.trusted.TRUSTED_WEB_ACTIVITY_SERVICE" />

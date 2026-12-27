@@ -5,10 +5,10 @@ import { Check, Loader2, Sparkles, X } from "lucide-react"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import {
-  buyPro, fetchBilling, inAndroidApp, managePlan, priceLabel, restorePurchase, type BillingStatus,
+  buyPro, fetchBilling, inAndroidApp, managePlan, planOptions, restorePurchase, yearlySaving,
+  type BillingStatus, type PlanId, type PlanOption,
 } from "@/lib/billing"
-
-const PRO_FEATURES = ["No daily scan limit", "NutriCoach answers about your meals", "Restaurant menu scanner"]
+import { APP_NAME } from "@/lib/site"
 
 export function usePlan() {
   const [status, setStatus] = useState<BillingStatus | null>(null)
@@ -49,7 +49,8 @@ export function PlanCard({ status, onUpgrade }: { status: BillingStatus | null; 
       <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Your plan</h3>
       {status.plan === "pro" ? (
         <>
-          <p className="mt-2 text-lg font-semibold text-foreground">NutriScan Pro</p>
+          <p className="mt-2 text-lg font-semibold text-foreground">{APP_NAME} Pro</p>
+          <p className="text-sm text-muted-foreground">{status.scans_used} of {status.scans_limit} scans used today</p>
           {until && <p className="text-sm text-muted-foreground">{status.renews ? `Renews on ${until}` : `Ends on ${until}`}</p>}
           {status.provider === "stripe" && inAndroidApp() ? (
             <p className="mt-3 text-sm text-muted-foreground">You bought this plan on our website. Sign in there to change it.</p>
@@ -70,7 +71,7 @@ export function PlanCard({ status, onUpgrade }: { status: BillingStatus | null; 
             {status.scans_used} of {status.scans_limit} scans used today
           </p>
           <Button className="mt-3 h-10 w-full rounded-full text-sm font-semibold" onClick={onUpgrade}>
-            <Sparkles className="size-4" /> See NutriScan Pro
+            <Sparkles className="size-4" /> See {APP_NAME} Pro
           </Button>
         </>
       )}
@@ -82,17 +83,22 @@ export function PlanCard({ status, onUpgrade }: { status: BillingStatus | null; 
 export function UpgradeSheet({
   status, onClose, onUpgraded,
 }: { status: BillingStatus; onClose: () => void; onUpgraded: () => void }) {
-  const [price, setPrice] = useState<string | null | undefined>(undefined)
+  const [options, setOptions] = useState<PlanOption[] | null>(null)
+  const [plan, setPlan] = useState<PlanId>("year")
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const android = inAndroidApp()
 
   useEffect(() => {
-    priceLabel(status).then(setPrice).catch(() => setPrice(null))
+    planOptions(status).then(setOptions).catch(() => setOptions([]))
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose() }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
   }, [status, onClose])
+
+  const chosen = options?.find((o) => o.id === plan) ?? options?.[0]
+  const saving = yearlySaving(options ?? [])
+  const features = [`${status.pro_scans} photo scans a day`, "NutriCoach answers about your meals", "Restaurant menu scanner"]
 
   async function run(action: () => Promise<boolean>, emptyMessage: string | null) {
     setBusy(true)
@@ -117,39 +123,55 @@ export function UpgradeSheet({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between">
-          <h2 id="pro-title" className="text-xl font-bold text-foreground">NutriScan Pro</h2>
+          <h2 id="pro-title" className="text-xl font-bold text-foreground">{APP_NAME} Pro</h2>
           <button onClick={onClose} aria-label="Close" autoFocus className="p-1 text-muted-foreground">
             <X className="size-5" />
           </button>
         </div>
         <p className="mt-1 text-sm text-muted-foreground">
-          The free plan has {status.scans_limit} scans a day.
+          The free plan has {status.free_scans} photo scans a day.
         </p>
         <ul className="mt-4 flex flex-col gap-2">
-          {PRO_FEATURES.map((f) => (
+          {features.map((f) => (
             <li key={f} className="flex items-center gap-2 text-sm text-foreground">
               <Check className="size-4 text-primary" aria-hidden="true" /> {f}
             </li>
           ))}
         </ul>
 
-        {price === undefined ? (
+        {options === null ? (
           <Loader2 className="mx-auto mt-6 size-5 animate-spin text-primary" />
-        ) : price === null ? (
+        ) : !chosen ? (
           <p className="mt-6 text-sm text-muted-foreground">
             You can&apos;t buy Pro here right now. Please try again later.
           </p>
         ) : (
           <>
+            <div role="radiogroup" aria-label="Plan" className="mt-5 flex flex-col gap-2">
+              {options.map((o) => (
+                <button
+                  key={o.id}
+                  role="radio"
+                  aria-checked={o.id === chosen.id}
+                  onClick={() => setPlan(o.id)}
+                  className={`flex items-center justify-between rounded-2xl border px-4 py-3 text-left text-sm ${
+                    o.id === chosen.id ? "border-primary bg-accent" : "border-border"
+                  }`}
+                >
+                  <span className="font-semibold text-foreground">{o.label}</span>
+                  {o.id === "year" && saving > 0 && <span className="text-xs font-semibold text-primary">Save {saving}%</span>}
+                </button>
+              ))}
+            </div>
             <Button
               disabled={busy}
-              className="mt-6 h-11 w-full rounded-full text-sm font-semibold"
-              onClick={() => run(() => buyPro(status), null)}
+              className="mt-4 h-11 w-full rounded-full text-sm font-semibold"
+              onClick={() => run(() => buyPro(status, chosen.id), null)}
             >
-              {busy ? <Loader2 className="size-4 animate-spin" /> : `Subscribe for ${price}`}
+              {busy ? <Loader2 className="size-4 animate-spin" /> : `Subscribe for ${chosen.label}`}
             </Button>
             <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
-              You pay {price}, and it renews automatically until you cancel. Cancel any time from your profile and
+              You pay {chosen.label}, and it renews automatically until you cancel. Cancel any time from your profile and
               keep Pro until the end of the time you paid for. By subscribing you agree to
               our <Link href="/terms" className="underline">terms</Link>.
             </p>

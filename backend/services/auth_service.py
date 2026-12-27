@@ -13,6 +13,9 @@ import httpx
 from fastapi import Depends, HTTPException, Request
 from google.auth import jwt as google_jwt
 
+# The public name of the app. Change it here and in NEXT_PUBLIC_APP_NAME on Vercel.
+APP_NAME = os.getenv("APP_NAME", "NutriScan")
+
 FIREBASE_PROJECT_ID = os.getenv("FIREBASE_PROJECT_ID", "nutriscan-ai-e6e8f")
 CERTS_URL = "https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com"
 CLOCK_SKEW_SECONDS = 30
@@ -77,7 +80,7 @@ async def require_user(request: Request) -> str:
     """FastAPI dependency: returns the signed-in user's id or rejects with 401."""
     header = request.headers.get("authorization", "")
     if not header.lower().startswith("bearer "):
-        raise HTTPException(status_code=401, detail="Please sign in to use NutriScan.")
+        raise HTTPException(status_code=401, detail=f"Please sign in to use {APP_NAME}.")
     token = header.split(" ", 1)[1].strip()
     try:
         claims = await verify_token(token)

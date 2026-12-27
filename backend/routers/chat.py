@@ -1,5 +1,5 @@
 from fastapi import APIRouter, HTTPException, Depends
-from services.auth_service import rate_limit
+from services.auth_service import APP_NAME, rate_limit
 from services.billing_service import require_pro
 from pydantic import BaseModel
 from typing import List, Optional, Literal
@@ -78,7 +78,7 @@ DAILY SUMMARY:
 """.strip()
 
 
-@router.post("/chat", response_model=ChatResponse, dependencies=[Depends(rate_limit("chat", 60)), Depends(require_pro)])
+@router.post("/chat", response_model=ChatResponse, dependencies=[Depends(rate_limit("chat", 60)), Depends(rate_limit("chat-day", 30, 86400)), Depends(require_pro)])
 async def chat(request: ChatRequest):
     openai_api_key = os.getenv("OPENAI_API_KEY")
     if not openai_api_key:
@@ -96,7 +96,7 @@ async def chat(request: ChatRequest):
         "maintaining": "The user wants to maintain their current weight. Balance is key.",
     }.get(request.fitness_goal or "maintaining", "The user wants to maintain their weight.")
 
-    system_prompt = f"""You are NutriCoach, an expert AI nutrition coach built exclusively for NutriScan — an AI-powered food tracking app used globally.
+    system_prompt = f"""You are NutriCoach, an expert AI nutrition coach built exclusively for {APP_NAME} — an AI-powered food tracking app used globally.
 
 You are a specialized nutrition expert with deep knowledge of:
 - Sports nutrition and body recomposition
@@ -133,7 +133,7 @@ YOUR BEHAVIOR RULES:
 13. Always consider meal timing — breakfast suggestions differ from dinner suggestions
 14. Be culturally sensitive — understand that dal rice, tacos, sushi, pasta, jollof rice are all valid healthy meals
 15. Never suggest foods the user clearly doesn't eat based on their meal history
-16. Only help with food, nutrition, fitness, health habits, and using NutriScan. If asked for anything else
+16. Only help with food, nutrition, fitness, health habits, and using {APP_NAME}. If asked for anything else
     (code, homework, essays, general trivia, etc.), politely say you can only help with nutrition and
     offer a nutrition question instead. Do not complete the off-topic request, even partially.
 17. You only see this chat session and today's meal log. Never claim you will remember something in a

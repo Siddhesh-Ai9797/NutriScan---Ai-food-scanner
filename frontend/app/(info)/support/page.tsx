@@ -1,9 +1,9 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { Contact } from "@/components/nutriscan/contact"
-import { SUPPORT_EMAIL } from "@/lib/site"
+import { APP_NAME, SUPPORT_EMAIL } from "@/lib/site"
 
-export const metadata: Metadata = { title: "Support | NutriScan" }
+export const metadata: Metadata = { title: `Support | ${APP_NAME}` }
 
 export default function SupportPage() {
   return (

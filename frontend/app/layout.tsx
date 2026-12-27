@@ -5,6 +5,7 @@ import './globals.css'
 import { AuthProvider } from '@/lib/auth'
 import { StoreProvider } from '@/lib/store'
 import { AppStartup } from '@/components/nutriscan/app-startup'
+import { APP_NAME } from "@/lib/site"
 
 const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] })
 const geistMono = Geist_Mono({
@@ -13,7 +14,7 @@ const geistMono = Geist_Mono({
 })
 
 export const metadata: Metadata = {
-  title: 'NutriScan | AI Food Nutrition Scanner',
+  title: `${APP_NAME} | AI Food Nutrition Scanner`,
   description:
     'Scan any meal to instantly estimate calories and macros, track your daily intake, and log meals.',
   icons: {

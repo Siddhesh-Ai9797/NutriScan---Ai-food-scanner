@@ -20,7 +20,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import Depends, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 
-from services.auth_service import require_user
+from services.auth_service import APP_NAME, require_user
 
 log = logging.getLogger("nutriscan.billing")
 
@@ -28,8 +28,9 @@ AWS_REGION = os.getenv("AWS_REGION", "us-east-1")
 GRACE_SECONDS = 24 * 3600          # covers slow renewals and late webhooks
 PLAY_RECHECK_SECONDS = 24 * 3600   # Google Play refunds are noticed within a day
 
-SCAN_LIMIT_MESSAGE = "You have used all {limit} free scans for today. Upgrade to NutriScan Pro for more, or come back tomorrow."
-PRO_ONLY_MESSAGE = "This is a NutriScan Pro feature. Upgrade to use it."
+SCAN_LIMIT_MESSAGE = "You have used all {limit} free scans for today. Upgrade to {app} Pro for more, or come back tomorrow."
+PRO_LIMIT_MESSAGE = "You have used all {limit} scans for today. Please come back tomorrow."
+PRO_ONLY_MESSAGE = "This is a {app} Pro feature. Upgrade to use it."
 
 
 class BillingError(Exception):
@@ -40,8 +41,9 @@ def billing_on() -> bool:
     return os.getenv("BILLING", "off").strip().lower() == "on"
 
 
-def free_scans_per_day() -> int:
-    return int(os.getenv("FREE_SCANS_PER_DAY", "5"))
+def scans_per_day(pro: bool) -> int:
+    """A Pro limit exists so one account cannot cost more in AI calls than it pays."""
+    return int(os.getenv("PRO_SCANS_PER_DAY", "30") if pro else os.getenv("FREE_SCANS_PER_DAY", "3"))
 
 
 def users_table_name() -> str:
@@ -109,13 +111,13 @@ def current_record(uid: str) -> dict:
     return record
 
 
-# ── Free scan counter ─────────────────────────────────────────────────────
+# ── Daily scan counter ─────────────────────────────────────────────────────
 def scans_used(uid: str) -> int:
     item = _table().get_item(Key={"pk": f"usage#{uid}#{_today()}"}).get("Item") or {}
     return int(item.get("scans") or 0)
 
 
-def take_free_scan(uid: str) -> str | None:
+def take_scan(uid: str, limit: int) -> str | None:
     """Counts one scan. Returns the counter key, or None when today's scans are used up."""
     key = f"usage#{uid}#{_today()}"
     try:
@@ -124,7 +126,7 @@ def take_free_scan(uid: str) -> str | None:
             UpdateExpression="SET #ttl = :ttl ADD scans :one",
             ConditionExpression="attribute_not_exists(scans) OR scans < :limit",
             ExpressionAttributeNames={"#ttl": "ttl"},
-            ExpressionAttributeValues={":one": 1, ":limit": free_scans_per_day(), ":ttl": int(time.time()) + 3 * 86400},
+            ExpressionAttributeValues={":one": 1, ":limit": limit, ":ttl": int(time.time()) + 3 * 86400},
         )
         return key
     except ClientError as e:
@@ -133,7 +135,7 @@ def take_free_scan(uid: str) -> str | None:
         raise
 
 
-def return_free_scan(key: str) -> None:
+def return_scan(key: str) -> None:
     try:
         _table().update_item(
             Key={"pk": key},
@@ -168,30 +170,33 @@ async def require_pro(request: Request, uid: str = Depends(require_verified)) ->
         log.exception("Plan lookup failed")
         return uid
     if not is_pro(record):
-        raise HTTPException(status_code=402, detail=PRO_ONLY_MESSAGE)
+        raise HTTPException(status_code=402, detail=PRO_ONLY_MESSAGE.format(app=APP_NAME))
     return uid
 
 
 async def scan_allowance(request: Request, uid: str = Depends(require_verified)):
-    """Counts a free user's scan, and gives it back if the scan does not succeed."""
+    """Counts the scan, and gives it back if it does not succeed."""
     if not billing_on() or _is_admin(request):
         yield
         return
-    key = request.state.free_scan = None
+    key = request.state.scan_key = None
     try:
         record = await run_in_threadpool(current_record, uid)
-        if not is_pro(record):
-            key = await run_in_threadpool(take_free_scan, uid)
-            if key is None:
-                raise HTTPException(status_code=402, detail=SCAN_LIMIT_MESSAGE.format(limit=free_scans_per_day()))
-            request.state.free_scan = key
+        pro = is_pro(record)
+        limit = scans_per_day(pro)
+        key = await run_in_threadpool(take_scan, uid, limit)
+        if key is None and pro:
+            raise HTTPException(status_code=429, detail=PRO_LIMIT_MESSAGE.format(limit=limit))
+        if key is None:
+            raise HTTPException(status_code=402, detail=SCAN_LIMIT_MESSAGE.format(limit=limit, app=APP_NAME))
+        request.state.scan_key = key
     except (ClientError, BotoCoreError):
         log.exception("Scan counter failed")
     try:
         yield
     except Exception:
         if key:
-            await run_in_threadpool(return_free_scan, key)
+            await run_in_threadpool(return_scan, key)
         raise
 
 
@@ -213,11 +218,21 @@ def app_url() -> str:
 _price_cache: dict = {}
 
 
-def stripe_price() -> dict | None:
-    """Price shown in the app, read from Stripe so the two can never differ."""
+def stripe_price_ids() -> dict:
+    """Monthly is required; yearly is optional."""
+    ids = {"month": os.getenv("STRIPE_PRICE_ID"), "year": os.getenv("STRIPE_YEARLY_PRICE_ID")}
+    return {plan: price_id for plan, price_id in ids.items() if price_id}
+
+
+def web_prices() -> dict:
+    """Prices shown in the app, read from Stripe so the two can never differ."""
     if not stripe_ready():
-        return None
-    price_id = os.getenv("STRIPE_PRICE_ID")
+        return {}
+    prices = {plan: _stripe_price(price_id) for plan, price_id in stripe_price_ids().items()}
+    return {plan: price for plan, price in prices.items() if price}
+
+
+def _stripe_price(price_id: str) -> dict | None:
     cached = _price_cache.get(price_id)
     if cached and cached["until"] > time.time():
         return cached["price"]
@@ -226,7 +241,6 @@ def stripe_price() -> dict | None:
         price = {
             "amount": p["unit_amount"],
             "currency": p["currency"],
-            "interval": p["recurring"]["interval"],
         }
     except Exception:
         log.exception("Could not read the Stripe price")
@@ -235,14 +249,17 @@ def stripe_price() -> dict | None:
     return price
 
 
-def create_checkout(uid: str, email: str | None) -> str:
+def create_checkout(uid: str, email: str | None, plan: str = "month") -> str:
+    price_id = stripe_price_ids().get(plan)
+    if not price_id:
+        raise BillingError("This plan is not available.")
     record = current_record(uid)
     if is_pro(record):
-        raise BillingError("You already have NutriScan Pro.")
+        raise BillingError(f"You already have {APP_NAME} Pro.")
     stripe = _stripe()
     params = {
         "mode": "subscription",
-        "line_items": [{"price": os.getenv("STRIPE_PRICE_ID"), "quantity": 1}],
+        "line_items": [{"price": price_id, "quantity": 1}],
         "client_reference_id": uid,
         "subscription_data": {"metadata": {"uid": uid}},
         "success_url": f"{app_url()}/?upgraded=1",
@@ -339,7 +356,7 @@ def cancel_subscription(uid: str) -> None:
             raise BillingError("We couldn't cancel your subscription, so nothing was deleted. Please try again.")
     elif record.get("provider") == "google" and record.get("play_token") and is_pro(record):
         from services import play_service
-        play_service.cancel(record["play_token"])
+        play_service.cancel(record["play_token"], record.get("play_product"))
 
 
 def _play_key(token: str) -> str:
@@ -356,7 +373,7 @@ def claim_play_token(uid: str, token: str) -> None:
         )
     except ClientError as e:
         if e.response["Error"]["Code"] == "ConditionalCheckFailedException":
-            raise BillingError("This purchase is already used by another NutriScan account.")
+            raise BillingError(f"This purchase is already used by another {APP_NAME} account.")
         raise
 
 
@@ -373,11 +390,18 @@ def status(uid: str) -> dict:
         "renews": bool(record.get("renews")) if pro else False,
         "expires_at": int(record["expires_at"]) - GRACE_SECONDS if pro else None,
         "scans_used": scans_used(uid),
-        "scans_limit": None if pro else free_scans_per_day(),
-        "web_price": stripe_price(),
-        "play_product": os.getenv("GOOGLE_PLAY_PRODUCT_ID") or None,
+        "scans_limit": scans_per_day(pro),
+        "free_scans": scans_per_day(False),
+        "pro_scans": scans_per_day(True),
+        "web_prices": web_prices(),
+        "play_products": play_product_ids(),
         "play_account": play_account_id(uid),
     }
+
+
+def play_product_ids() -> dict:
+    ids = {"month": os.getenv("GOOGLE_PLAY_PRODUCT_ID"), "year": os.getenv("GOOGLE_PLAY_YEARLY_PRODUCT_ID")}
+    return {plan: product for plan, product in ids.items() if product}
 
 
 def play_account_id(uid: str) -> str:

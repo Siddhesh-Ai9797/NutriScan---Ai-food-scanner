@@ -1,13 +1,14 @@
 import type { Metadata } from "next"
 import { Contact } from "@/components/nutriscan/contact"
 import { DeleteAccountForm } from "@/components/nutriscan/delete-account-form"
+import { APP_NAME } from "@/lib/site"
 
-export const metadata: Metadata = { title: "Delete your account | NutriScan" }
+export const metadata: Metadata = { title: `Delete your account | ${APP_NAME}` }
 
 export default function DeleteAccountPage() {
   return (
     <>
-      <h1>Delete your NutriScan account</h1>
+      <h1>Delete your {APP_NAME} account</h1>
       <p>This cannot be undone. We delete:</p>
       <ul>
         <li>your sign in, name and email address</li>

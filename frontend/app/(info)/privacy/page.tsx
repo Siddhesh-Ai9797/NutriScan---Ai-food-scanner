@@ -1,15 +1,15 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { Contact } from "@/components/nutriscan/contact"
-import { LEGAL_UPDATED } from "@/lib/site"
+import { APP_NAME, LEGAL_UPDATED } from "@/lib/site"
 
-export const metadata: Metadata = { title: "Privacy policy | NutriScan" }
+export const metadata: Metadata = { title: `Privacy policy | ${APP_NAME}` }
 
 export default function PrivacyPage() {
   return (
     <>
       <h1>Privacy policy</h1>
-      <p>Last updated {LEGAL_UPDATED}. NutriScan is run by Siddhesh Patil in Illinois, United States.</p>
+      <p>Last updated {LEGAL_UPDATED}. {APP_NAME} is run by Siddhesh Patil in Illinois, United States.</p>
 
       <h2>What we collect</h2>
       <ul>
@@ -29,7 +29,7 @@ export default function PrivacyPage() {
         <li>To improve our food recognition. Photos and food names you confirm or correct may be used to train our own model.</li>
         <li>To keep the service working, stop misuse and manage your plan.</li>
       </ul>
-      <p>We do not sell your data, and we do not use it for ads. The person who runs NutriScan can see meals and photos when checking quality or fixing a problem.</p>
+      <p>We do not sell your data, and we do not use it for ads. The person who runs {APP_NAME} can see meals and photos when checking quality or fixing a problem.</p>
 
       <h2>Who processes it for us</h2>
       <ul>
@@ -64,7 +64,7 @@ export default function PrivacyPage() {
       </p>
 
       <h2>Children</h2>
-      <p>NutriScan is not for children under 13. If you think a child has an account, contact us and we will delete it.</p>
+      <p>{APP_NAME} is not for children under 13. If you think a child has an account, contact us and we will delete it.</p>
 
       <h2>Changes and contact</h2>
       <p>We will show a notice in the app before an important change takes effect. For questions, contact <Contact />.</p>

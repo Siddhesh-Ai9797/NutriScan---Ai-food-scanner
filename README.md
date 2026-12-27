@@ -60,6 +60,7 @@ flowchart LR
 | `FOOD_GATE_THRESHOLD` | `0.30` | How sure CLIP must be that a photo is food. Kept low so real meals are never blocked |
 | `CACHE` | `on` | Photo and food name caches |
 | `PHOTO_CACHE_TTL_HOURS` | `24` | How long a photo answer is kept |
+| `APP_NAME` | `NutriScan` | Public name in messages. The website uses `NEXT_PUBLIC_APP_NAME` |
 | `REQUIRE_VERIFIED_EMAIL` | `off` | AI features need a confirmed email address |
 | `BILLING` | `off` | Free and paid plans. See [docs/LAUNCH.md](docs/LAUNCH.md) |
 | `SENTRY_DSN` | not set | Crash alerts |

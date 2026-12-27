@@ -12,7 +12,7 @@ from routers import predict, label, chat, menu, profile, account, billing
 from services.nutrition_service import get_nutrition as _get_nutrition, NotAFoodError
 from services.ood_service import estimate_named_food
 from services.s3_service import download_food_photo, signed_photo_url
-from services.auth_service import require_user, require_admin, rate_limit
+from services.auth_service import APP_NAME, require_user, require_admin, rate_limit
 from services.billing_service import app_url, require_verified
 from services import metrics_service
 from services.cache_service import photo_cache, name_cache
@@ -72,7 +72,7 @@ app.include_router(billing.webhook_router, tags=["Billing"])   # checked by Stri
 
 @app.get("/")
 def root():
-    return {"status": "running", "message": "NutriScan AI API is live."}
+    return {"status": "running", "message": f"{APP_NAME} API is live."}
 
 
 @app.get("/health")

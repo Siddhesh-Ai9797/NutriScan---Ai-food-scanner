@@ -2,8 +2,8 @@
 Checks Google Play subscriptions with Google, using a service account.
 
 GOOGLE_PLAY_SERVICE_ACCOUNT holds the service account JSON,
-GOOGLE_PLAY_PACKAGE the Android app id and GOOGLE_PLAY_PRODUCT_ID the
-subscription id.
+GOOGLE_PLAY_PACKAGE the Android app id, GOOGLE_PLAY_PRODUCT_ID the monthly
+subscription id and GOOGLE_PLAY_YEARLY_PRODUCT_ID the optional yearly one.
 """
 import json
 import logging
@@ -16,6 +16,7 @@ from google.auth.transport.requests import Request as GoogleRequest
 from google.oauth2 import service_account
 
 from services import billing_service
+from services.auth_service import APP_NAME
 from services.billing_service import BillingError, GRACE_SECONDS
 
 log = logging.getLogger("nutriscan.play")
@@ -69,11 +70,14 @@ def _call(method: str, path: str, **kwargs) -> dict:
     return response.json() if response.content else {}
 
 
-def _expiry(purchase: dict, product: str) -> int:
+def _paid_line(purchase: dict) -> tuple[str | None, int]:
+    """(product id, expiry) for one of our own subscriptions, or (None, 0)."""
+    ours = set(billing_service.play_product_ids().values())
     for line in purchase.get("lineItems") or []:
-        if line.get("productId") == product and line.get("expiryTime"):
-            return int(datetime.fromisoformat(line["expiryTime"].replace("Z", "+00:00")).timestamp())
-    return 0
+        if line.get("productId") in ours and line.get("expiryTime"):
+            expiry = datetime.fromisoformat(line["expiryTime"].replace("Z", "+00:00"))
+            return line["productId"], int(expiry.timestamp())
+    return None, 0
 
 
 def _path_token(token: str) -> str:
@@ -83,14 +87,13 @@ def _path_token(token: str) -> str:
 
 def refresh(uid: str, token: str) -> bool:
     """Reads the purchase from Google and stores the plan. Returns True when it is paid up."""
-    product = os.getenv("GOOGLE_PLAY_PRODUCT_ID", "")
     purchase = _call("GET", f"subscriptionsv2/tokens/{_path_token(token)}")
 
     owner = (purchase.get("externalAccountIdentifiers") or {}).get("obfuscatedExternalAccountId")
     if owner and owner != billing_service.play_account_id(uid):
-        raise BillingError("This purchase belongs to another NutriScan account.")
+        raise BillingError(f"This purchase belongs to another {APP_NAME} account.")
 
-    expires = _expiry(purchase, product)
+    product, expires = _paid_line(purchase)
     state = purchase.get("subscriptionState")
     paid = state in PAID_STATES and expires > time.time()
     if not paid:
@@ -111,14 +114,15 @@ def refresh(uid: str, token: str) -> bool:
         expires_at=expires + GRACE_SECONDS,
         renews=state != "SUBSCRIPTION_STATE_CANCELED",
         play_token=token,
+        play_product=product,
         checked_at=int(time.time()),
     )
     return True
 
 
-def cancel(token: str) -> None:
+def cancel(token: str, product: str | None) -> None:
     try:
-        _call("POST", f"subscriptions/{os.getenv('GOOGLE_PLAY_PRODUCT_ID')}/tokens/{_path_token(token)}:cancel", json={})
+        _call("POST", f"subscriptions/{product}/tokens/{_path_token(token)}:cancel", json={})
     except BillingError:
         raise BillingError(
             "We couldn't cancel your Google Play subscription, so nothing was deleted. "

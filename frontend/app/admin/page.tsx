@@ -7,6 +7,7 @@ import { useAuth } from "@/lib/auth"
 import { fetchAdminStats, type AdminStats, type AdminMetrics } from "@/lib/admin"
 import { SystemHealth } from "@/components/nutriscan/system-health"
 import { apiFetch } from "@/lib/api"
+import { APP_NAME } from "@/lib/site"
 
 export default function AdminPage() {
   const { user, loading } = useAuth()
@@ -69,7 +70,7 @@ export default function AdminPage() {
 
   return (
     <div className="mx-auto max-w-2xl px-5 py-8">
-      <h1 className="mb-6 text-2xl font-bold text-foreground">NutriScan Admin</h1>
+      <h1 className="mb-6 text-2xl font-bold text-foreground">{APP_NAME} Admin</h1>
 
       {/* Stats grid */}
       <div className="mb-6 grid grid-cols-2 gap-3">

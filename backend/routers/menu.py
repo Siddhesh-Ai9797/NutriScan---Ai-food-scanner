@@ -56,7 +56,7 @@ class MenuScanResponse(BaseModel):
     remaining_calories: int
 
 
-@router.post("/scan-menu", response_model=MenuScanResponse, dependencies=[Depends(rate_limit("menu", 30)), Depends(require_pro)])
+@router.post("/scan-menu", response_model=MenuScanResponse, dependencies=[Depends(rate_limit("menu", 30)), Depends(rate_limit("menu-day", 15, 86400)), Depends(require_pro)])
 async def scan_menu(
     file              : UploadFile = File(...),
     calories_consumed : int        = Form(0),

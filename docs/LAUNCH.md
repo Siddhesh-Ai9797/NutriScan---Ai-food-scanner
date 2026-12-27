@@ -2,6 +2,18 @@
 
 Everything new is off or harmless until you set it up here. Do the parts in order.
 
+## 0. Pick a new name first
+
+Do not launch as NutriScan. Several calorie apps on Google Play already use the name, one of them with more than 100,000 downloads, and NUTRISCAN is a registered US trademark for nutrition software (registration 5630332). Search the name you like on Google Play, the App Store and tmsearch.uspto.gov, and ask a lawyer.
+
+Then change it in these places:
+
+- `NEXT_PUBLIC_APP_NAME` on Vercel and `APP_NAME` on Railway
+- `appName` and `appId` in `android/gradle.properties`, and `NEXT_PUBLIC_ANDROID_PACKAGE` on Vercel
+- `siteHost` in the same file and `APP_URL` on Railway, if the web address changes
+- The Firebase project's public name, which appears in its emails
+- The picture `store/feature-graphic-1024x500.png` and the text in part 5
+
 ## 1. Before merging
 
 1. **AWS.** Nothing to do. The server's AWS user already has the rights it needs, checked on December 27, 2026. If you ever narrow them, keep listing and deleting photo versions in S3 and scanning and deleting in `food-labels`.
@@ -20,9 +32,11 @@ Everything new is off or harmless until you set it up here. Do the parts in orde
 
 Leave `BILLING` unset until all of this is done and tested.
 
+**Prices, chosen on December 27, 2026: 4.99 USD a month or 29.99 USD a year. Free has 3 scans a day, Pro has 30.** One scan costs about 0.6 cents in AI calls, so 6 scans a day cost about 1.10 USD a month. That is an estimate from prompt sizes. Check the real cost on the admin page after launch.
+
 1. The DynamoDB table `nutriscan-users` already exists: string partition key `pk`, on-demand billing, TTL on the attribute `ttl`.
-2. **Stripe, for the website.** Create a product with a monthly price. Switch on the customer portal with cancelling allowed. Add a webhook to `https://<railway address>/billing/stripe-webhook` for `checkout.session.completed` and `customer.subscription.created`, `.updated` and `.deleted`.
-3. **Google Play, for Android.** Create a subscription with one monthly base plan. Create a Google Cloud service account and give it access to orders and subscriptions in Play Console.
+2. **Stripe, for the website.** Create a product called Pro with two prices: 4.99 USD monthly and 29.99 USD yearly. Switch on the customer portal with cancelling allowed. Add a webhook to `https://<railway address>/billing/stripe-webhook` for `checkout.session.completed` and `customer.subscription.created`, `.updated` and `.deleted`.
+3. **Google Play, for Android.** Create two subscriptions, `pro_monthly` at 4.99 USD and `pro_yearly` at 29.99 USD, each with one auto-renewing base plan. Mark the base plan as backwards compatible, because web based apps can only sell that one. Create a Google Cloud service account and give it access to orders and subscriptions in Play Console.
 4. Set these on Railway:
 
 | Variable | Value |
@@ -30,19 +44,23 @@ Leave `BILLING` unset until all of this is done and tested.
 | `APP_URL` | Website address |
 | `STRIPE_SECRET_KEY` | From Stripe, test key first |
 | `STRIPE_WEBHOOK_SECRET` | From the Stripe webhook |
-| `STRIPE_PRICE_ID` | Starts with `price_` |
-| `GOOGLE_PLAY_PACKAGE` | `com.siddheshpatil.nutriscan` |
-| `GOOGLE_PLAY_PRODUCT_ID` | Subscription id from Play Console |
+| `STRIPE_PRICE_ID` | Monthly price, starts with `price_` |
+| `STRIPE_YEARLY_PRICE_ID` | Yearly price |
+| `GOOGLE_PLAY_PACKAGE` | Same as `appId` |
+| `GOOGLE_PLAY_PRODUCT_ID` | `pro_monthly` |
+| `GOOGLE_PLAY_YEARLY_PRODUCT_ID` | `pro_yearly` |
 | `GOOGLE_PLAY_SERVICE_ACCOUNT` | The whole service account JSON |
-| `FREE_SCANS_PER_DAY` | `5` by default |
+| `FREE_SCANS_PER_DAY` | `3` by default |
+| `PRO_SCANS_PER_DAY` | `30` by default |
 | `USERS_TABLE` | `nutriscan-users` by default |
+| `APP_NAME` | The new name |
 | `BILLING` | `on`, last |
 
 The app reads the price from Stripe and Google Play, so set the same price in both.
 
 ## 4. Android
 
-1. The app id `com.siddheshpatil.nutriscan` is permanent after the first upload. To change it, edit `android/app/build.gradle`, the Java folder, and `NEXT_PUBLIC_ANDROID_PACKAGE` on Vercel. If you move to your own domain, do it before launch and change `siteHost` in the same file.
+1. Set the final name, app id and web address first (part 0). The app id is permanent after the first upload.
 2. Make an upload key on your computer and keep a safe copy:
    `keytool -genkeypair -v -keystore upload.keystore -alias upload -keyalg RSA -keysize 2048 -validity 10000`
 3. In GitHub, add the secrets `ANDROID_UPLOAD_KEYSTORE` (the file as base64) and `ANDROID_UPLOAD_PASSWORD`.
