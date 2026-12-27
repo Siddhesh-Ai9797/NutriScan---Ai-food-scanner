@@ -6,6 +6,7 @@ import Link from "next/link"
 import { Loader2 } from "lucide-react"
 import { useAuth } from "@/lib/auth"
 import { Button } from "@/components/ui/button"
+import { FoodScene } from "@/components/nutriscan/food-scene"
 import { Logo } from "@/components/nutriscan/logo"
 import { APP_NAME } from "@/lib/site"
 
@@ -77,15 +78,16 @@ export default function AuthPage() {
   }
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center px-5">
-      <div className="mb-8 flex flex-col items-center gap-2">
+    <div className="mx-auto flex min-h-dvh max-w-md flex-col">
+      <FoodScene className="relative h-[34svh] min-h-52" />
+      <div className="relative -mt-3 px-6">
         <Logo />
-        <p className="text-sm text-muted-foreground">
-          {mode === "login" ? "Welcome back" : mode === "signup" ? "Create your account" : "Reset your password"}
-        </p>
+        <h1 className="mt-4 whitespace-pre-line font-display text-[2.25rem]">
+          {mode === "login" ? "Take a photo.\nKnow what\u2019s in it." : mode === "signup" ? "Pull up a chair" : "Reset your password"}
+        </h1>
       </div>
 
-      <div className="w-full rounded-3xl border border-border bg-card p-6">
+      <div className="mt-6 w-full px-6">
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
 
           {mode === "signup" && (
@@ -99,7 +101,7 @@ export default function AuthPage() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 required
-                className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm outline-none focus:border-primary"
+                className="field"
               />
             </div>
           )}
@@ -114,7 +116,7 @@ export default function AuthPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
-              className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm outline-none focus:border-primary"
+              className="field"
             />
           </div>
 
@@ -122,7 +124,7 @@ export default function AuthPage() {
             <div className="flex justify-between">
               <label htmlFor="password" className="text-sm font-medium text-foreground">Password</label>
               {mode === "login" && (
-                <button type="button" onClick={() => switchTo("reset")} className="text-sm font-semibold text-primary">
+                <button type="button" onClick={() => switchTo("reset")} className="text-sm font-semibold underline underline-offset-2">
                   Forgot password?
                 </button>
               )}
@@ -131,21 +133,21 @@ export default function AuthPage() {
               id="password"
               autoComplete={mode === "login" ? "current-password" : "new-password"}
               type="password"
-              placeholder="Min. 6 characters"
+              placeholder="6 characters or more"
               value={password}
               onChange={(e) => setPass(e.target.value)}
               required
               minLength={6}
-              className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm outline-none focus:border-primary"
+              className="field"
             />
           </div>}
 
           {mode === "signup" && (
-            <label className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
+            <label className="flex items-start gap-2.5 text-sm leading-relaxed text-muted-foreground">
               <input type="checkbox" required checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 size-4" />
               <span>
-                I am 13 or older and agree to the <Link href="/terms" className="font-semibold text-primary">terms</Link> and
-                the <Link href="/privacy" className="font-semibold text-primary">privacy policy</Link>. My food photos are
+                I am 13 or older and agree to the <Link href="/terms" className="font-semibold underline underline-offset-2">terms</Link> and
+                the <Link href="/privacy" className="font-semibold underline underline-offset-2">privacy policy</Link>. My food photos are
                 sent to OpenAI for analysis and may help train {APP_NAME}.
               </span>
             </label>
@@ -166,7 +168,7 @@ export default function AuthPage() {
           <Button
             type="submit"
             disabled={loading}
-            className="h-11 w-full rounded-full text-sm font-semibold"
+            className="h-14 w-full rounded-full text-lg font-semibold"
           >
             {loading
               ? <Loader2 className="size-4 animate-spin" />
@@ -175,19 +177,19 @@ export default function AuthPage() {
           </Button>
         </form>
 
-        <p className="mt-4 text-center text-sm text-muted-foreground">
+        <p className="mt-5 text-center">
           {mode === "login" ? "Don't have an account? " : mode === "signup" ? "Already have an account? " : "Remembered it? "}
           <button
             type="button"
             onClick={() => switchTo(mode === "login" ? "signup" : "login")}
-            className="font-semibold text-primary hover:underline"
+            className="font-semibold underline underline-offset-2"
           >
             {mode === "login" ? "Sign up" : "Sign in"}
           </button>
         </p>
       </div>
 
-      <nav className="mt-6 flex gap-5 text-xs text-muted-foreground">
+      <nav className="mt-4 flex justify-center gap-6 pb-6 text-sm text-muted-foreground">
         <Link href="/privacy">Privacy</Link>
         <Link href="/terms">Terms</Link>
         <Link href="/support">Support</Link>

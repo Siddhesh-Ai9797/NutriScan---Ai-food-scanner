@@ -5,13 +5,14 @@ import { Loader2, Check } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useStore } from "@/lib/store"
 import { calculateGoals } from "@/lib/api"
+import { Section } from "./section"
 
 type FitnessGoal = "cutting" | "bulking" | "maintaining"
 
-const GOAL_OPTIONS: { value: FitnessGoal; label: string; emoji: string; desc: string }[] = [
-  { value: "cutting",    label: "Cutting",    emoji: "🔥", desc: "Lose fat, preserve muscle" },
-  { value: "maintaining",label: "Maintaining", emoji: "⚖️", desc: "Stay at current weight" },
-  { value: "bulking",    label: "Bulking",    emoji: "💪", desc: "Build muscle mass" },
+const GOAL_OPTIONS: { value: FitnessGoal; label: string; desc: string }[] = [
+  { value: "cutting",    label: "Cutting",    desc: "Lose fat, preserve muscle" },
+  { value: "maintaining",label: "Maintaining", desc: "Stay at current weight" },
+  { value: "bulking",    label: "Bulking",    desc: "Build muscle mass" },
 ]
 
 // Same limits the server uses; values outside them are not saved.
@@ -45,8 +46,8 @@ function rangeErrors(form: Record<LimitKey, unknown>, keys: LimitKey[], required
 
 const ACTIVITY_OPTIONS = [
   { value: "sedentary", label: "Sedentary",  desc: "Desk job, little exercise" },
-  { value: "moderate",  label: "Moderate",   desc: "Exercise 3-5 days/week" },
-  { value: "active",    label: "Very Active", desc: "Hard exercise 6-7 days/week" },
+  { value: "moderate",  label: "Moderate",   desc: "Exercise 3 to 5 days a week" },
+  { value: "active",    label: "Very Active", desc: "Hard exercise 6 or 7 days a week" },
 ]
 
 export function GoalSetter({ uid }: { uid: string }) {
@@ -132,10 +133,7 @@ export function GoalSetter({ uid }: { uid: string }) {
   }
 
   return (
-    <div className="flex flex-col gap-4 rounded-3xl border border-border bg-card p-5">
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-        Your goals
-      </h3>
+    <Section title="Your goals" className="flex flex-col gap-5">
 
       {/* Fitness goal */}
       <div>
@@ -145,15 +143,14 @@ export function GoalSetter({ uid }: { uid: string }) {
             <button
               key={g.value}
               onClick={() => setForm((prev) => ({ ...prev, fitnessGoal: g.value }))}
-              className={`flex flex-1 flex-col items-center rounded-2xl border p-3 text-center transition-colors ${
+              className={`flex flex-1 flex-col items-center rounded-2xl border px-1.5 py-3 text-center transition-colors ${
                 form.fitnessGoal === g.value
-                  ? "border-primary bg-accent"
-                  : "border-border bg-secondary"
+                  ? "border-primary bg-card"
+                  : "border-border"
               }`}
             >
-              <span className="text-lg">{g.emoji}</span>
-              <span className="mt-1 text-xs font-semibold text-foreground">{g.label}</span>
-              <span className="text-[10px] text-muted-foreground">{g.desc}</span>
+              <span className="text-sm font-semibold">{g.label}</span>
+              <span className="mt-0.5 text-xs text-muted-foreground">{g.desc}</span>
             </button>
           ))}
         </div>
@@ -167,10 +164,10 @@ export function GoalSetter({ uid }: { uid: string }) {
             <button
               key={a.value}
               onClick={() => setForm((prev) => ({ ...prev, activityLevel: a.value as any }))}
-              className={`flex items-center justify-between rounded-xl border px-4 py-2.5 transition-colors ${
+              className={`flex items-center justify-between rounded-xl border px-4 py-3 text-left transition-colors ${
                 form.activityLevel === a.value
-                  ? "border-primary bg-accent"
-                  : "border-border bg-secondary"
+                  ? "border-primary bg-card"
+                  : "border-border"
               }`}
             >
               <span className="text-sm font-medium text-foreground">{a.label}</span>
@@ -189,8 +186,8 @@ export function GoalSetter({ uid }: { uid: string }) {
               key={g}
               type="button"
               onClick={() => setForm((prev) => ({ ...prev, gender: g }))}
-              className={`h-10 flex-1 rounded-xl border text-sm font-medium capitalize transition-colors ${
-                form.gender === g ? "border-primary bg-accent text-primary" : "border-border text-muted-foreground"
+              className={`h-12 flex-1 rounded-xl border text-sm font-medium capitalize transition-colors ${
+                form.gender === g ? "border-primary bg-card" : "border-border text-muted-foreground"
               }`}
             >
               {g}
@@ -202,7 +199,7 @@ export function GoalSetter({ uid }: { uid: string }) {
       {/* Weight, height and age for auto-calc */}
       <div className="flex gap-3">
         <div className="flex-1">
-          <label className="mb-1.5 block text-sm font-medium text-foreground">Weight (kg)</label>
+          <label className="mb-1.5 block text-sm font-medium">Weight (kg)</label>
           <input
             type="number"
             value={form.weightKg}
@@ -210,7 +207,7 @@ export function GoalSetter({ uid }: { uid: string }) {
             placeholder="75"
             min={LIMITS.weightKg.min}
             max={LIMITS.weightKg.max}
-            className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-primary"
+            className="field"
           />
         </div>
         <div className="flex-1">
@@ -222,7 +219,7 @@ export function GoalSetter({ uid }: { uid: string }) {
             placeholder="24"
             min={LIMITS.age.min}
             max={LIMITS.age.max}
-            className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-primary"
+            className="field"
           />
         </div>
         <div className="flex-1">
@@ -234,7 +231,7 @@ export function GoalSetter({ uid }: { uid: string }) {
             placeholder="170"
             min={LIMITS.heightCm.min}
             max={LIMITS.heightCm.max}
-            className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-primary"
+            className="field"
           />
         </div>
       </div>
@@ -243,16 +240,16 @@ export function GoalSetter({ uid }: { uid: string }) {
         variant="outline"
         onClick={autoCalculate}
         disabled={calcErrors.length > 0 || calcLoading}
-        className="h-10 w-full rounded-full text-sm"
+        className="h-12 w-full rounded-full text-base"
       >
-        {calcLoading ? <Loader2 className="size-4 animate-spin" /> : "Auto-calculate my goals"}
+        {calcLoading ? <Loader2 className="size-4 animate-spin" /> : "Work out my goals for me"}
       </Button>
       {(form.weightKg !== "" || form.age !== "" || form.heightCm !== "") && calcErrors.length > 0 && (
         <p className="text-xs text-muted-foreground">{calcErrors[0]}</p>
       )}
       {calcError && <p className="text-xs text-destructive">{calcError}</p>}
       {calcNotes.map((note) => (
-        <p key={note} className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
+        <p key={note} className="rounded-xl border border-border bg-card px-3 py-2 text-sm">
           {note}
         </p>
       ))}
@@ -265,7 +262,7 @@ export function GoalSetter({ uid }: { uid: string }) {
             type="number"
             value={form.dailyGoal}
             onChange={(e) => setForm((prev) => ({ ...prev, dailyGoal: e.target.value as any }))}
-            className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-primary"
+            className="field"
           />
         </div>
         <div className="flex-1">
@@ -274,7 +271,7 @@ export function GoalSetter({ uid }: { uid: string }) {
             type="number"
             value={form.proteinGoal}
             onChange={(e) => setForm((prev) => ({ ...prev, proteinGoal: e.target.value as any }))}
-            className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-primary"
+            className="field"
           />
         </div>
       </div>
@@ -285,7 +282,7 @@ export function GoalSetter({ uid }: { uid: string }) {
           type="number"
           value={form.waterGoal}
           onChange={(e) => setForm((prev) => ({ ...prev, waterGoal: e.target.value as any }))}
-          className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-primary"
+          className="field"
         />
       </div>
 
@@ -300,18 +297,18 @@ export function GoalSetter({ uid }: { uid: string }) {
       <Button
         onClick={handleSave}
         disabled={loading || saveErrors.length > 0}
-        className="h-11 w-full rounded-full text-sm font-semibold"
+        className="h-12 w-full rounded-full text-base font-semibold"
       >
         {loading
           ? <Loader2 className="size-4 animate-spin" />
           : saved
-          ? <><Check className="size-4" /> Saved!</>
+          ? <><Check className="size-4" /> Saved</>
           : "Save goals"
         }
       </Button>
       <p className="text-xs leading-relaxed text-muted-foreground">
         Goals are estimates, not medical advice. Talk to a doctor or dietitian before a big change to how you eat.
       </p>
-    </div>
+    </Section>
   )
 }

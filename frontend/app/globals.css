@@ -5,26 +5,13 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-heading: var(--font-sans);
-  --font-sans: var(--font-geist-sans), 'Geist Fallback';
-  --font-mono: var(--font-geist-mono), 'Geist Mono Fallback';
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
+  --font-sans: var(--font-body), system-ui, sans-serif;
   --color-protein: var(--protein);
   --color-carbs: var(--carbs);
   --color-fat: var(--fat);
   --color-success: var(--success);
+  --color-water: var(--water);
+  --color-glow: var(--glow);
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -52,117 +39,90 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/* The app changes its look with the time of day. lib/day-part.ts sets data-day on <html>. */
 :root {
   color-scheme: light;
-  --background: oklch(0.98 0.004 250);
-  --foreground: oklch(0.24 0.03 260);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.24 0.03 260);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.24 0.03 260);
-  --primary: oklch(0.58 0.19 258);
-  --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.96 0.01 255);
-  --secondary-foreground: oklch(0.3 0.03 260);
-  --muted: oklch(0.96 0.008 255);
-  --muted-foreground: oklch(0.55 0.02 260);
-  --accent: oklch(0.95 0.03 258);
-  --accent-foreground: oklch(0.4 0.12 258);
-  --destructive: oklch(0.62 0.2 25);
-  --border: oklch(0.92 0.008 258);
-  --input: oklch(0.92 0.008 258);
-  --ring: oklch(0.58 0.19 258);
-  /* macro colors: protein=blue, carbs=amber, fat=coral */
-  --protein: oklch(0.58 0.19 258);
-  --carbs: oklch(0.78 0.15 75);
-  --fat: oklch(0.68 0.16 25);
-  --success: oklch(0.65 0.16 155);
-  --chart-1: oklch(0.58 0.19 258);
-  --chart-2: oklch(0.78 0.15 75);
-  --chart-3: oklch(0.68 0.16 25);
-  --chart-4: oklch(0.65 0.16 155);
-  --chart-5: oklch(0.7 0.05 260);
+  --background: #ffe79a;
+  --foreground: #33260a;
+  --card: #fff6d6;
+  --card-foreground: #33260a;
+  --popover: #fff6d6;
+  --popover-foreground: #33260a;
+  --primary: #33260a;
+  --primary-foreground: #fff3c4;
+  --secondary: #fff0b8;
+  --secondary-foreground: #33260a;
+  --muted: #33260a2e;
+  --muted-foreground: #66521c;
+  --accent: #fff0b8;
+  --accent-foreground: #33260a;
+  --destructive: #a01c1c;
+  --border: #33260a2e;
+  --input: #33260a2e;
+  --ring: #33260a;
+  --protein: #b23a1e;
+  --carbs: #de8a00;
+  --fat: #56702a;
+  --water: #1f6580;
+  --success: #3f5f12;
+  --glow: #fff9e0;
   --radius: 0.75rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.24 0.03 260);
-  --sidebar-primary: oklch(0.58 0.19 258);
-  --sidebar-primary-foreground: oklch(0.99 0 0);
-  --sidebar-accent: oklch(0.95 0.03 258);
-  --sidebar-accent-foreground: oklch(0.4 0.12 258);
-  --sidebar-border: oklch(0.92 0.008 258);
-  --sidebar-ring: oklch(0.58 0.19 258);
 }
 
-.dark {
+:root[data-day='afternoon'] {
+  color-scheme: light;
+  --background: #efc48a;
+  --foreground: #40230a;
+  --card: #fbe6c6;
+  --card-foreground: #40230a;
+  --popover: #fbe6c6;
+  --popover-foreground: #40230a;
+  --primary: #40230a;
+  --primary-foreground: #fff1da;
+  --secondary: #f8d9ab;
+  --secondary-foreground: #40230a;
+  --muted: #40230a30;
+  --muted-foreground: #5e3b1b;
+  --accent: #f8d9ab;
+  --accent-foreground: #40230a;
+  --destructive: #8a1212;
+  --border: #40230a30;
+  --input: #40230a30;
+  --ring: #40230a;
+  --protein: #9c2f16;
+  --carbs: #b86a00;
+  --fat: #55651f;
+  --water: #1d566e;
+  --success: #38530f;
+  --glow: #ffe3b3;
+}
+
+:root[data-day='evening'] {
   color-scheme: dark;
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not(.light) {
-    color-scheme: dark;
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.556 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --sidebar: oklch(0.205 0 0);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.488 0.243 264.376);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.269 0 0);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.556 0 0);
-  }
+  --background: #4b0a1c;
+  --foreground: #ffdde0;
+  --card: #5f1329;
+  --card-foreground: #ffdde0;
+  --popover: #5f1329;
+  --popover-foreground: #ffdde0;
+  --primary: #ffc9cf;
+  --primary-foreground: #3a0614;
+  --secondary: #6b1a31;
+  --secondary-foreground: #ffdde0;
+  --muted: #ffdde033;
+  --muted-foreground: #e0a9b2;
+  --accent: #6b1a31;
+  --accent-foreground: #ffdde0;
+  --destructive: #ffb199;
+  --border: #ffdde033;
+  --input: #ffdde033;
+  --ring: #ffdde0;
+  --protein: #ff8fa0;
+  --carbs: #ffc56b;
+  --fat: #b9d68a;
+  --water: #8fd0e8;
+  --success: #b9d68a;
+  --glow: #97203f;
 }
 
 @layer base {
@@ -175,4 +135,52 @@
   html {
     @apply font-sans;
   }
+}
+
+/* All large headings use one font, Bodoni Moda italic. */
+@utility font-display {
+  font-family: var(--font-heading), Didot, Georgia, serif;
+  font-style: italic;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  line-height: 1.05;
+}
+
+@utility field {
+  height: 3rem;
+  width: 100%;
+  border: 1px solid color-mix(in srgb, var(--foreground) 45%, transparent);
+  border-radius: 0.75rem;
+  background: var(--card);
+  padding-inline: 0.875rem;
+  /* 16px stops iPhones from zooming in when a field is tapped. */
+  font-size: 1rem;
+  outline: none;
+  &:focus-visible { border-color: var(--foreground); box-shadow: 0 0 0 1px var(--foreground); }
+  &::placeholder { color: var(--muted-foreground); }
+}
+
+/* Slow drift of the light over the home screen. */
+@keyframes light-drift {
+  from { translate: -14px 0; }
+  to { translate: 14px 0; }
+}
+@keyframes plate-in {
+  from { opacity: 0; scale: 0.94; rotate: -8deg; }
+}
+@utility light-beam {
+  position: absolute;
+  background: var(--glow);
+  filter: blur(11px);
+  animation: light-drift 14s ease-in-out infinite alternate;
+}
+@utility plate {
+  position: absolute;
+  aspect-ratio: 1;
+  max-width: none;
+  border-radius: 50%;
+  animation: plate-in 0.7s cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .light-beam, .plate { animation: none; }
 }

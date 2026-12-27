@@ -25,7 +25,7 @@ export function VerifyEmail() {
   }
 
   return (
-    <div className="rounded-2xl border border-border bg-accent px-4 py-3 text-sm">
+    <div className="rounded-2xl bg-card px-4 py-3 text-sm">
       <p className="flex items-start gap-2 text-foreground">
         <MailCheck className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
         <span>Please confirm your email. Open the link we sent to {user.email}.</span>

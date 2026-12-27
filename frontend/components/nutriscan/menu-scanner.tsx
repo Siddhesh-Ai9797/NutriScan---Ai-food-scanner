@@ -1,10 +1,11 @@
 "use client"
 
 import { useState, useRef } from "react"
-import { UtensilsCrossed, Loader2, Upload, CheckCircle, XCircle } from "lucide-react"
+import { Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useStore } from "@/lib/store"
 import { EstimateNote } from "./estimate-note"
+import { Section } from "./section"
 import { scanMenu, type MenuScanResult } from "@/lib/api"
 
 export function MenuScanner() {
@@ -36,20 +37,10 @@ export function MenuScanner() {
   }
 
   return (
-    <div className="rounded-3xl border border-border bg-card p-5">
-      <div className="mb-4 flex items-center gap-2">
-        <UtensilsCrossed className="size-5 text-primary" />
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-          Menu scanner
-        </h3>
-      </div>
-
-      <p className="mb-4 text-sm text-muted-foreground">
-        Take a photo of any restaurant menu → get personalized dish recommendations based on your remaining {Math.max(profile.dailyGoal - totalCalories, 0)} kcal today.
-      </p>
-
+    <Section title="Eating out?">
       <input
         ref={fileRef}
+        id="menu-photo"
         type="file"
         accept="image/*,.heic,.heif"
         className="sr-only"
@@ -61,78 +52,60 @@ export function MenuScanner() {
       />
 
       {!result && !loading && (
+        <p className="mb-4">We read the menu and tell you what fits the calories you have left.</p>
+      )}
+      {!result && !loading && (
         <Button
           onClick={() => fileRef.current?.click()}
-          className="h-11 w-full rounded-full text-sm font-semibold"
+          variant="outline"
+          className="h-12 w-full rounded-full text-base font-semibold"
         >
-          <Upload className="size-4" />
-          Upload menu photo
+          Take a photo of the menu
         </Button>
       )}
 
       {loading && (
         <div className="flex flex-col items-center gap-3 py-8 text-center">
           <Loader2 className="size-8 animate-spin text-primary" />
-          <p className="text-sm text-muted-foreground">Analyzing menu…</p>
+          <p className="text-sm text-muted-foreground">Reading the menu</p>
         </div>
       )}
 
       {error && (
-        <div className="rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
+        <div className="mt-3 rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
           {error}
         </div>
       )}
 
       {result && (
         <div className="flex flex-col gap-4">
-          {/* Summary */}
-          <p className="text-sm text-muted-foreground">{result.summary}</p>
+          <p>{result.summary}</p>
+          <p className="font-medium">You have {result.remaining_calories.toLocaleString()} kcal left today.</p>
 
-          {/* Remaining */}
-          <div className="rounded-2xl bg-accent px-4 py-3 text-sm">
-            <span className="font-semibold text-foreground">{result.remaining_calories} kcal</span>
-            <span className="text-muted-foreground"> remaining today</span>
-          </div>
-
-          {/* Recommendations */}
           {result.recommendations.length > 0 && (
             <div>
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                Best choices for you
-              </p>
-              <div className="flex flex-col gap-2">
+              <h3 className="mb-2 text-lg font-medium">Good choices for you</h3>
+              <ul className="flex flex-col divide-y divide-border">
                 {result.recommendations.map((dish, i) => (
-                  <div key={i} className="rounded-2xl border border-green-200 bg-green-50 p-3">
-                    <div className="flex items-start gap-2">
-                      <CheckCircle className="size-4 shrink-0 text-green-600 mt-0.5" />
-                      <div>
-                        <p className="text-sm font-semibold text-foreground">{dish.name}</p>
-                        <p className="text-xs text-muted-foreground">
-                          ~{dish.estimated_calories} kcal · {dish.protein}g protein
-                        </p>
-                        <p className="mt-1 text-xs text-green-700">{dish.reason}</p>
-                      </div>
-                    </div>
-                  </div>
+                  <li key={i} className="py-3">
+                    <p className="flex items-baseline gap-2">
+                      <span className="font-medium">{dish.name}</span>
+                      <span className="min-w-6 flex-1 border-b-2 border-dotted border-foreground/40" aria-hidden="true" />
+                      <span className="font-medium tabular-nums">{dish.estimated_calories}</span>
+                    </p>
+                    <p className="text-sm text-muted-foreground">{dish.protein} g protein. {dish.reason}</p>
+                  </li>
                 ))}
-              </div>
+              </ul>
             </div>
           )}
 
-          {/* Avoid */}
           {result.avoid.length > 0 && (
             <div>
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                Dishes to avoid
-              </p>
-              <div className="flex flex-col gap-2">
-                {result.avoid.map((dish, i) => (
-                  <div key={i} className="flex items-start gap-2 rounded-2xl border border-red-200 bg-red-50 p-3">
-                    <XCircle className="size-4 shrink-0 text-red-500 mt-0.5" />
-                    <p className="text-xs text-red-700">{dish}</p>
-                  </div>
-                ))}
-              </div>
+              <h3 className="mb-2 text-lg font-medium">Better to skip</h3>
+              <ul className="flex flex-col gap-1.5 text-destructive">
+                {result.avoid.map((dish, i) => <li key={i}>{dish}</li>)}
+              </ul>
             </div>
           )}
 
@@ -141,12 +114,12 @@ export function MenuScanner() {
           <Button
             variant="outline"
             onClick={() => { setResult(null); setError(null) }}
-            className="h-10 w-full rounded-full text-sm"
+            className="h-12 w-full rounded-full text-base"
           >
             Scan another menu
           </Button>
         </div>
       )}
-    </div>
+    </Section>
   )
 }
