@@ -78,9 +78,9 @@ function Tile({ label, value }: { label: string; value: string | number }) {
 
 const ROUTE_COLOURS: Record<string, string> = {
   cache    : "bg-sky-400",
-  scan     : "bg-green-500",
-  retried  : "bg-amber-500",
-  blocked  : "bg-red-500",
+  scan     : "bg-success",
+  retried  : "bg-carbs",
+  blocked  : "bg-destructive",
   failed   : "bg-zinc-400",
   rejected : "bg-zinc-300",
 }

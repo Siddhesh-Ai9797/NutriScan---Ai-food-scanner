@@ -1,18 +1,17 @@
-import { ScanLine } from "lucide-react"
 import { APP_NAME } from "@/lib/site"
 import { cn } from "@/lib/utils"
 
 export function Logo({ className }: { className?: string }) {
-  // The second half is coloured: Plate + wink. Any other name stays in one colour.
-  const [, first, second] = APP_NAME.match(/^(Plate)(wink)$/) ?? [null, APP_NAME, ""]
   return (
-    <div className={cn("flex items-center gap-2", className)}>
-      <span className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-        <ScanLine className="size-5" aria-hidden="true" />
-      </span>
-      <span className="text-xl font-semibold tracking-tight text-foreground">
-        {first}<span className="text-primary">{second}</span>
-      </span>
+    <div className={cn("flex items-center gap-2.5", className)}>
+      {/* A plate that winks. The same picture is in the app icon. */}
+      <svg viewBox="0 0 40 40" className="size-10" aria-hidden="true">
+        <circle cx="20" cy="20" r="19" fill="#fff6d6" stroke="#33260a" strokeWidth="2" />
+        <circle cx="20" cy="20" r="13.5" fill="none" stroke="#33260a" strokeWidth="1.4" opacity=".35" />
+        <circle cx="15" cy="18" r="2.3" fill="#33260a" />
+        <path d="M22.500 18.500q2.500-2.600 5 0M13.500 23.500q6.500 6.500 13 0" fill="none" stroke="#33260a" strokeWidth="2.3" strokeLinecap="round" />
+      </svg>
+      <span className="font-display text-[1.75rem]">{APP_NAME}</span>
     </div>
   )
 }

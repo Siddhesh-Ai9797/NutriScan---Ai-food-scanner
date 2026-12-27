@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
-import { Check, Loader2, Sparkles, X } from "lucide-react"
+import { Check, Loader2, X } from "lucide-react"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import {
@@ -9,6 +9,7 @@ import {
   type BillingStatus, type PlanId, type PlanOption,
 } from "@/lib/billing"
 import { APP_NAME } from "@/lib/site"
+import { Section } from "./section"
 
 export function usePlan() {
   const [status, setStatus] = useState<BillingStatus | null>(null)
@@ -45,11 +46,10 @@ export function PlanCard({ status, onUpgrade }: { status: BillingStatus | null; 
   const until = status.expires_at ? new Date(status.expires_at * 1000).toLocaleDateString() : null
 
   return (
-    <div className="rounded-3xl border border-border bg-card p-5">
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Your plan</h3>
+    <Section title="Your plan">
       {status.plan === "pro" ? (
         <>
-          <p className="mt-2 text-lg font-semibold text-foreground">{APP_NAME} Pro</p>
+          <p className="text-lg font-semibold text-foreground">{APP_NAME} Pro</p>
           <p className="text-sm text-muted-foreground">{status.scans_used} of {status.scans_limit} scans used today</p>
           {until && <p className="text-sm text-muted-foreground">{status.renews ? `Renews on ${until}` : `Ends on ${until}`}</p>}
           {status.provider === "stripe" && inAndroidApp() ? (
@@ -57,7 +57,7 @@ export function PlanCard({ status, onUpgrade }: { status: BillingStatus | null; 
           ) : status.provider ? (
             <Button
               variant="outline"
-              className="mt-3 h-10 w-full rounded-full text-sm font-semibold"
+              className="mt-3 h-12 w-full rounded-full text-base font-semibold"
               onClick={() => managePlan(status).catch((e: Error) => setError(e.message))}
             >
               Manage or cancel
@@ -66,17 +66,17 @@ export function PlanCard({ status, onUpgrade }: { status: BillingStatus | null; 
         </>
       ) : (
         <>
-          <p className="mt-2 text-lg font-semibold text-foreground">Free</p>
+          <p className="text-lg font-semibold text-foreground">Free</p>
           <p className="text-sm text-muted-foreground">
             {status.scans_used} of {status.scans_limit} scans used today
           </p>
-          <Button className="mt-3 h-10 w-full rounded-full text-sm font-semibold" onClick={onUpgrade}>
-            <Sparkles className="size-4" /> See {APP_NAME} Pro
+          <Button className="mt-3 h-12 w-full rounded-full text-base font-semibold" onClick={onUpgrade}>
+            See {APP_NAME} Pro
           </Button>
         </>
       )}
-      {error && <p className="mt-2 text-xs text-destructive">{error}</p>}
-    </div>
+      {error && <p className="mt-2 text-sm text-destructive">{error}</p>}
+    </Section>
   )
 }
 
@@ -123,7 +123,7 @@ export function UpgradeSheet({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between">
-          <h2 id="pro-title" className="text-xl font-bold text-foreground">{APP_NAME} Pro</h2>
+          <h2 id="pro-title" className="font-display text-3xl">{APP_NAME} Pro</h2>
           <button onClick={onClose} aria-label="Close" autoFocus className="p-1 text-muted-foreground">
             <X className="size-5" />
           </button>
@@ -165,7 +165,7 @@ export function UpgradeSheet({
             </div>
             <Button
               disabled={busy}
-              className="mt-4 h-11 w-full rounded-full text-sm font-semibold"
+              className="mt-4 h-12 w-full rounded-full text-base font-semibold"
               onClick={() => run(() => buyPro(status, chosen.id), null)}
             >
               {busy ? <Loader2 className="size-4 animate-spin" /> : `Subscribe for ${chosen.label}`}

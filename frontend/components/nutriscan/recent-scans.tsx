@@ -1,12 +1,13 @@
 "use client"
 
 import { useState } from "react"
-import { Loader2, Plus, Trash2, UtensilsCrossed } from "lucide-react"
+import { Loader2, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useStore } from "@/lib/store"
 import { useAuth } from "@/lib/auth"
 import { deleteMeal } from "@/lib/meals"
 import { ManualMealForm } from "./manual-meal-form"
+import { Section } from "./section"
 
 const MEAL_LABEL: Record<string, string> = {
   breakfast: "Breakfast",
@@ -15,10 +16,9 @@ const MEAL_LABEL: Record<string, string> = {
   snacks: "Snack",
 }
 
-export function RecentScans() {
+export function RecentScans({ adding, setAdding }: { adding: boolean; setAdding: (open: boolean) => void }) {
   const { loggedMeals, removeMeal, loadMeals } = useStore()
   const { user } = useAuth()
-  const [adding, setAdding]         = useState(false)
   const [confirmId, setConfirmId]   = useState<string | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [error, setError]           = useState<string | null>(null)
@@ -40,50 +40,30 @@ export function RecentScans() {
   }
 
   return (
-    <div className="rounded-3xl border border-border bg-card p-5">
-      <div className="mb-3 flex items-center justify-between">
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-          Recent scans
-        </h3>
-      </div>
-
+    <Section title="Meals today">
       {loggedMeals.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 py-8 text-center">
-          <UtensilsCrossed className="size-8 text-muted-foreground" aria-hidden="true" />
-          <p className="text-sm font-medium text-foreground">No meals logged yet</p>
-          <p className="text-xs text-muted-foreground">
-            Scan a food photo to start tracking
-          </p>
-        </div>
+        <p className="text-muted-foreground">Nothing yet. Your meals will be listed here.</p>
       ) : (
         <ul className="flex flex-col divide-y divide-border">
           {loggedMeals.map((scan) => (
             <li key={scan.id}>
               <div className="flex w-full items-center gap-3 py-3 text-left">
-                <span className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-accent text-2xl">
-                  🍽️
-                </span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-foreground">
+                  <p className="truncate font-medium first-letter:uppercase">
                     {scan.name}
                   </p>
-                  <p className="text-xs text-muted-foreground">
-                    {MEAL_LABEL[scan.meal]} · {scan.time}
+                  <p className="text-sm text-muted-foreground">
+                    {MEAL_LABEL[scan.meal]}, {scan.time.replace("Today, ", "")}
                   </p>
                 </div>
-                <span className="text-sm font-semibold tabular-nums text-foreground">
-                  {scan.calories}
-                  <span className="ml-0.5 text-xs font-medium text-muted-foreground">
-                    kcal
-                  </span>
-                </span>
+                <span className="font-medium tabular-nums">{scan.calories} kcal</span>
                 <button
                   type="button"
                   onClick={() => handleDelete(scan.id)}
                   onBlur={() => setConfirmId((c) => (c === scan.id ? null : c))}
                   disabled={deletingId === scan.id}
                   aria-label={`Delete ${scan.name}`}
-                  className={`flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-xs font-medium transition-colors ${
+                  className={`flex h-11 min-w-11 shrink-0 items-center justify-center rounded-full px-2 text-sm font-medium transition-colors ${
                     confirmId === scan.id
                       ? "bg-destructive/10 text-destructive"
                       : "text-muted-foreground hover:text-destructive"
@@ -101,20 +81,19 @@ export function RecentScans() {
         </ul>
       )}
 
-      {error && <p className="mt-2 text-xs text-destructive">{error}</p>}
+      {error && <p className="mt-2 text-sm text-destructive">{error}</p>}
 
       {adding && user ? (
         <ManualMealForm uid={user.uid} onClose={() => setAdding(false)} />
       ) : (
         <Button
           variant="outline"
-          className="mt-4 h-11 w-full rounded-full border-primary text-sm font-semibold text-primary hover:bg-accent hover:text-primary"
+          className="mt-3 h-12 w-full rounded-full text-base font-semibold"
           onClick={() => setAdding(true)}
         >
-          <Plus className="size-4" aria-hidden="true" />
-          Add Meal Manually
+          Type a meal
         </Button>
       )}
-    </div>
+    </Section>
   )
 }
