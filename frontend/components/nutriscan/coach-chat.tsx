@@ -18,6 +18,13 @@ const QUICK_QUESTIONS = [
   "Should I eat more today?",
 ]
 
+/** The coach marks bold words as **word**. */
+function BoldText({ text }: { text: string }) {
+  return text.split(/\*\*(.+?)\*\*/g).map((part, i) =>
+    i % 2 ? <strong key={i} className="font-semibold">{part}</strong> : part,
+  )
+}
+
 export function CoachChat({ userName }: { userName: string }) {
   const { loggedMeals, profile } = useStore()
   const [messages, setMessages]  = useState<Message[]>([
@@ -96,7 +103,7 @@ export function CoachChat({ userName }: { userName: string }) {
                 ? "bg-accent text-foreground rounded-tl-sm"
                 : "bg-primary text-primary-foreground rounded-tr-sm"
             }`}>
-              {msg.content}
+              {msg.role === "coach" ? <BoldText text={msg.content} /> : msg.content}
             </div>
           </div>
         ))}
