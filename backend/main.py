@@ -1,5 +1,4 @@
 import os
-from contextlib import asynccontextmanager
 from typing import Optional
 from dotenv import load_dotenv
 
@@ -8,24 +7,30 @@ load_dotenv(os.path.join(os.path.dirname(__file__), "../.env"))
 from fastapi import FastAPI, Query, HTTPException, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
-from routers import predict, label, chat, menu, profile
+from routers import predict, label, chat, menu, profile, account, billing
 from services.nutrition_service import get_nutrition as _get_nutrition, NotAFoodError
-from services.ood_service import estimate_named_food
+from services.vision_service import estimate_named_food
 from services.s3_service import download_food_photo, signed_photo_url
-from services.auth_service import require_user, require_admin, rate_limit
+from services.auth_service import APP_NAME, require_user, require_admin, rate_limit
+from services.billing_service import app_url, require_verified
 from services import metrics_service
 from services.cache_service import photo_cache, name_cache
-from services.guardrail_service import food_gate, FOOD_GATE_ON, FOOD_THRESHOLD
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    # CLIP loads in a background thread; scans fail open until it is ready.
-    food_gate.start_loading()
-    yield
+def _start_crash_alerts():
+    """Sends server errors to Sentry when SENTRY_DSN is set. Photos, bodies and user details stay out."""
+    dsn = os.getenv("SENTRY_DSN")
+    if not dsn:
+        return
+    import sentry_sdk
+    sentry_sdk.init(
+        dsn=dsn, send_default_pii=False, max_request_body_size="never",
+        include_local_variables=False, traces_sample_rate=0.0,
+    )
 
+
+_start_crash_alerts()
 
 app = FastAPI(
-    lifespan    = lifespan,
     title       = "NutriScan AI",
     description = "AI-powered food nutrition scanner with personalized coaching.",
     version     = "2.0.0",
@@ -33,10 +38,11 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins     = [
+    allow_origins     = sorted({
         "http://localhost:3000",
         "https://nutri-scan-ai-food-scanner.vercel.app",
-    ],
+        app_url(),
+    }),
     allow_credentials = True,
     allow_methods     = ["*"],
     allow_headers     = ["*"],
@@ -49,11 +55,14 @@ app.include_router(label.router,   tags=["Labeling"],     dependencies=_signed_i
 app.include_router(chat.router,    tags=["AI Coach"],     dependencies=_signed_in)
 app.include_router(menu.router,    tags=["Menu Scanner"], dependencies=_signed_in)
 app.include_router(profile.router, tags=["Profile"],      dependencies=_signed_in)
+app.include_router(account.router, tags=["Account"],      dependencies=_signed_in)
+app.include_router(billing.router, tags=["Billing"],      dependencies=_signed_in)
+app.include_router(billing.webhook_router, tags=["Billing"])   # checked by Stripe signature
 
 
 @app.get("/")
 def root():
-    return {"status": "running", "message": "NutriScan AI API is live."}
+    return {"status": "running", "message": f"{APP_NAME} API is live."}
 
 
 @app.get("/health")
@@ -74,12 +83,6 @@ def admin_metrics(hours: Optional[float] = Query(24, gt=0, le=24 * 400)):
         "window"   : metrics_service.summary(hours),
         "all_time" : metrics_service.summary(None),
         "caches"   : {"photo": photo_cache.stats(), "name": name_cache.stats()},
-        "food_gate": {
-            "enabled"  : FOOD_GATE_ON,
-            "ready"    : food_gate.ready,
-            "failed"   : food_gate.failed,
-            "threshold": FOOD_THRESHOLD,
-        },
     }
 
 
@@ -97,7 +100,7 @@ def admin_photo_links(request: PhotoLinksRequest):
 NOT_A_FOOD = "We don't recognise \"{food}\" as a food. Please check the spelling or try another name."
 
 
-@app.get("/nutrition", dependencies=[Depends(rate_limit("nutrition", 60))])
+@app.get("/nutrition", dependencies=[Depends(rate_limit("nutrition", 60)), Depends(require_verified)])
 async def get_nutrition_by_name(
     food : str = Query(..., min_length=1, max_length=120),
     grams: Optional[float] = Query(None, gt=0, le=3000),
@@ -137,19 +140,19 @@ class EstimateRequest(BaseModel):
     grams    : Optional[float] = Field(None, gt=0, le=3000)
 
 
-@app.post("/nutrition/estimate", dependencies=[Depends(rate_limit("nutrition", 60))])
-async def estimate_corrected_food(request: EstimateRequest):
+@app.post("/nutrition/estimate", dependencies=[Depends(rate_limit("nutrition", 60)), Depends(require_verified)])
+async def estimate_corrected_food(request: EstimateRequest, uid: str = Depends(require_user)):
     """
     Called when the user corrects a scanned food's name.
-    Sends the original photo plus the corrected name to GPT-4o so the whole
+    Sends the original photo plus the corrected name to the OpenAI API so the whole
     plate is estimated, keeping the portion from the scan. Falls back to the
-    per-100g lookup scaled by `grams` if the photo is missing or GPT-4o fails.
+    per-100g lookup scaled by `grams` if the photo is missing or the OpenAI API fails.
     """
     food = request.food.strip()
     if not food:
         raise HTTPException(status_code=400, detail="Food name cannot be empty.")
 
-    image_bytes = download_food_photo(request.image_url) if request.image_url else None
+    image_bytes = download_food_photo(request.image_url, uid) if request.image_url else None
     if image_bytes:
         try:
             estimate = await estimate_named_food(image_bytes, food, grams=request.grams)
@@ -159,7 +162,7 @@ async def estimate_corrected_food(request: EstimateRequest):
             return {
                 **estimate,
                 "serving": f"{estimate['weight_grams']}g" if estimate.get("weight_grams") else "full plate",
-                "source" : "gpt4o_photo",
+                "source" : "openai_photo",
             }
 
     return await get_nutrition_by_name(food=food, grams=request.grams)

@@ -1,6 +1,6 @@
 """
 Turns any uploaded photo into a clean JPEG before it reaches the model,
-GPT-4o or S3. Handles iPhone HEIC photos, phone rotation, and very large
+OpenAI or S3. Handles iPhone HEIC photos, phone rotation, and very large
 images, and rejects files that are not real images with a clear message.
 """
 import io

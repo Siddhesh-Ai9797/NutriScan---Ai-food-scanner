@@ -1,7 +1,8 @@
 "use client"
 
-import { useState, useRef, useEffect } from "react"
+import { useState, useRef, useEffect, useCallback } from "react"
 import { Loader2, RotateCcw, AlertCircle, LogOut } from "lucide-react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { Logo } from "@/components/nutriscan/logo"
 import { UploadZone } from "@/components/nutriscan/upload-zone"
@@ -21,6 +22,9 @@ import { scanFood } from "@/lib/api"
 import { saveMeal, newMealId, updateMeal } from "@/lib/meals"
 import { useStore, getCurrentMeal } from "@/lib/store"
 import { useAuth } from "@/lib/auth"
+import { NoticeBar } from "@/components/nutriscan/notice-bar"
+import { VerifyEmail } from "@/components/nutriscan/verify-email"
+import { PlanCard, UpgradeSheet, usePlan } from "@/components/nutriscan/plan-card"
 import type { ScanResult } from "@/lib/nutriscan-data"
 
 type ScanState = "idle" | "scanning" | "done" | "error" | "unknown"
@@ -43,6 +47,14 @@ export default function Page() {
   return <AppShell user={user} onLogout={logout} />
 }
 
+// Firestore waits silently while offline, so a save that takes too long counts as not saved yet.
+function withTimeout<T>(work: Promise<T>, ms = 12000): Promise<T> {
+  return Promise.race([
+    work,
+    new Promise<T>((_, reject) => setTimeout(() => reject(new Error("timed out")), ms)),
+  ])
+}
+
 function AppShell({
   user,
   onLogout,
@@ -61,8 +73,20 @@ function AppShell({
 
   const {
     logMeal, updateLoggedMeal, totalCalories, totalProtein,
-    profile, loadMeals, loadProfile, loadWeekly, loadWater
+    profile, profileLoaded, loadMeals, loadProfile, loadWater, setNotice
   } = useStore()
+
+  const { status: plan, reload: reloadPlan } = usePlan()
+  const [upgrading, setUpgrading] = useState(false)
+  // A meal that could not be saved, kept so the user can try again.
+  const [unsaved, setUnsaved] = useState<{ save: () => Promise<unknown>; busy: boolean } | null>(null)
+
+  // Any request the free plan does not cover opens the plan page.
+  useEffect(() => {
+    const open = () => { reloadPlan(); setUpgrading(true) }
+    window.addEventListener("nutriscan:upgrade", open)
+    return () => window.removeEventListener("nutriscan:upgrade", open)
+  }, [reloadPlan])
 
   const displayName = user.displayName ?? user.email?.split("@")[0] ?? "User"
   const initials = displayName.slice(0, 2).toUpperCase()
@@ -72,7 +96,6 @@ function AppShell({
     if (user.uid) {
       loadProfile(user.uid)
       loadMeals(user.uid)
-      loadWeekly(user.uid)
       loadWater(user.uid)
     }
   }, [user.uid])
@@ -84,7 +107,7 @@ function AppShell({
     try {
       const data = await scanFood(file)
 
-      if (data.isOod && data.source === "unknown") {
+      if (data.source === "unknown") {
         setScanState("unknown")
         return
       }
@@ -96,7 +119,7 @@ function AppShell({
       logMeal(data, meal, mealId)
 
       // Save to Firestore
-      const saved = saveMeal(user.uid, {
+      const save = () => withTimeout(saveMeal(user.uid, {
         name: data.name,
         calories: data.calories,
         protein: data.macros.protein,
@@ -105,13 +128,30 @@ function AppShell({
         meal,
         weightGrams: data.weightGrams ?? null,
         serving: data.serving ?? null,
-        source: data.source ?? "efficientnet",
+        source: data.source ?? "openai",
         imageUrl: data.imageUrl ?? null,
-      }, mealId).catch((err) => console.error("Failed to save meal:", err))
+      }, mealId))
+      const saved = save().then(
+        () => loadMeals(user.uid),
+        (err) => { console.error("Failed to save meal:", err); setUnsaved({ save, busy: false }) },
+      )
       scanMealRef.current = { id: mealId, saved }
+      reloadPlan()
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.")
       setScanState("error")
+    }
+  }
+
+  async function retrySave() {
+    if (!unsaved) return
+    setUnsaved({ ...unsaved, busy: true })
+    try {
+      await unsaved.save()
+      setUnsaved(null)
+      loadMeals(user.uid)
+    } catch {
+      setUnsaved({ ...unsaved, busy: false })
     }
   }
 
@@ -132,11 +172,14 @@ function AppShell({
         source: "user_correction",
         serving: updated.serving ?? null,
       })
-      loadWeekly(user.uid)
+      loadMeals(user.uid)
     } catch (err) {
       console.error("Failed to update meal:", err)
+      setNotice("Your correction was not saved to your log. Please delete the meal and add it again.")
     }
   }
+
+  const closeUpgrade = useCallback(() => setUpgrading(false), [])
 
   function reset() {
     setScanState("idle")
@@ -190,6 +233,16 @@ function AppShell({
       />
 
       <main className="flex flex-col gap-5 px-5 py-5">
+        <NoticeBar />
+        {unsaved && (
+          <div role="alert" className="flex items-center gap-3 rounded-2xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+            <p className="flex-1">Your last meal is not saved yet. Check your connection.</p>
+            <button onClick={retrySave} disabled={unsaved.busy} className="font-semibold underline">
+              {unsaved.busy ? "Saving" : "Try again"}
+            </button>
+          </div>
+        )}
+        <VerifyEmail />
         {tab === "home" && (
           <>
             <div>
@@ -268,13 +321,27 @@ function AppShell({
                 Sign out
               </Button>
             </div>
-            <GoalSetter uid={user.uid} />
+            <PlanCard status={plan} onUpgrade={() => setUpgrading(true)} />
+            <GoalSetter key={profileLoaded ? "loaded" : "loading"} uid={user.uid} />
             <CoachChat userName={displayName} />
+            <nav className="flex flex-wrap justify-center gap-x-5 gap-y-2 py-2 text-xs text-muted-foreground">
+              <Link href="/privacy">Privacy</Link>
+              <Link href="/terms">Terms</Link>
+              <Link href="/support">Support</Link>
+              <Link href="/delete-account" className="text-destructive">Delete account</Link>
+            </nav>
           </>
         )}
       </main>
 
       <BottomNav active={tab} onChange={changeTab} />
+      {upgrading && plan?.enabled && plan.plan === "free" && (
+        <UpgradeSheet
+          status={plan}
+          onClose={closeUpgrade}
+          onUpgraded={() => { setUpgrading(false); reloadPlan() }}
+        />
+      )}
     </div>
   )
 }

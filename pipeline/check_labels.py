@@ -14,6 +14,7 @@ import os
 import json
 from dotenv import load_dotenv
 from collections import defaultdict
+from label_rules import scan_all, training_labels
 
 load_dotenv(os.path.join(os.path.dirname(__file__), "../.env"))
 
@@ -41,15 +42,8 @@ def get_labeled_data() -> dict:
             }
         }
     """
-    response = table.scan()
-    items    = response.get("Items", [])
-
-    # Only use confirmed labels
-    confirmed = [
-    item for item in items 
-    if item.get("confirmed") is True 
-    and not item.get("used_for_training")
-    ]
+    # 3 different users must agree on a food before it is used for training
+    confirmed = training_labels(scan_all(table))
 
     # Group by food name
     food_classes = defaultdict(list)

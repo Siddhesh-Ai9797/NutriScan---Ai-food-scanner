@@ -10,7 +10,7 @@ PER_100G = {
     "carbs": 22.8,
     "fat": 0.3,
     "serving": "per 100g",
-    "source": "gpt4o",
+    "source": "openai",
 }
 
 

@@ -130,6 +130,10 @@ export function CoachChat({ userName }: { userName: string }) {
         </div>
       )}
 
+      <p className="px-4 pb-2 text-xs text-muted-foreground">
+        AI answers can be wrong and are not medical advice.
+      </p>
+
       {/* Input */}
       <div className="flex gap-2 border-t border-border px-4 py-3">
         <input

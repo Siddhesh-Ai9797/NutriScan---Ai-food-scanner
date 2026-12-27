@@ -3,7 +3,7 @@ Nutrition for a food typed by name (no photo).
 
 USDA FoodData Central used to be the first source, but its top search hit is
 often a branded or raw product (banana 312 kcal/100g, white rice as dry grain,
-any made-up word matched to some product). GPT-4o now estimates typical
+any made-up word matched to some product). The OpenAI API now estimates typical
 per-100g values for the food as normally eaten, and first confirms the name is
 actually a food.
 """
@@ -12,9 +12,7 @@ import json
 from services import metrics_service
 from services.cache_service import CACHE_ON, name_cache, name_key
 from services.guardrail_service import check_per_100g
-from services.openai_client import chat_completion, parse_json_reply
-
-GPT_MODEL = "gpt-4o"
+from services.openai_client import TEXT_MODEL, chat_completion, parse_json_reply
 
 
 class NotAFoodError(ValueError):
@@ -25,7 +23,7 @@ async def get_nutrition(food_name: str) -> dict | None:
     """
     Returns per-100g values:
         {"food", "calories", "protein", "carbs", "fat", "serving": "per 100g", "source"}
-    Raises NotAFoodError for names that are not food. Returns None if GPT-4o fails.
+    Raises NotAFoodError for names that are not food. Returns None if The OpenAI API fails.
     Answers are cached by name, including "not a food" answers.
     """
     key = name_key(food_name)
@@ -48,7 +46,7 @@ async def get_nutrition(food_name: str) -> dict | None:
 async def _lookup(food_name: str) -> dict | str | None:
     """Returns per-100g values, the string NOT_FOOD, or None on failure."""
     payload = {
-        "model": GPT_MODEL,
+        "model": TEXT_MODEL,
         "messages": [{
             "role": "user",
             "content": (
@@ -65,8 +63,7 @@ async def _lookup(food_name: str) -> dict | str | None:
                 '"calories": number, "protein": number, "carbs": number, "fat": number}'
             ),
         }],
-        "max_tokens" : 120,
-        "temperature": 0.1,
+        "max_completion_tokens": 120,
     }
     data = parse_json_reply(await chat_completion(payload, feature="nutrition_lookup", timeout=15.0))
     if data is None:
@@ -92,5 +89,5 @@ async def _lookup(food_name: str) -> dict | str | None:
         "carbs"   : round(float(data.get("carbs")   or 0), 1),
         "fat"     : round(float(data.get("fat")     or 0), 1),
         "serving" : "per 100g",
-        "source"  : "gpt4o",
+        "source"  : "openai",
     }

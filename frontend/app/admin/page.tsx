@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
-import { Loader2, Users, UtensilsCrossed, TrendingUp, Camera, Brain } from "lucide-react"
+import { Loader2, Users, UtensilsCrossed, TrendingUp, Camera } from "lucide-react"
 import { useAuth } from "@/lib/auth"
 import { fetchAdminStats, type AdminStats, type AdminMetrics } from "@/lib/admin"
 import { SystemHealth } from "@/components/nutriscan/system-health"
 import { apiFetch } from "@/lib/api"
+import { APP_NAME } from "@/lib/site"
 
 export default function AdminPage() {
   const { user, loading } = useAuth()
@@ -69,7 +70,7 @@ export default function AdminPage() {
 
   return (
     <div className="mx-auto max-w-2xl px-5 py-8">
-      <h1 className="mb-6 text-2xl font-bold text-foreground">NutriScan Admin</h1>
+      <h1 className="mb-6 text-2xl font-bold text-foreground">{APP_NAME} Admin</h1>
 
       {/* Stats grid */}
       <div className="mb-6 grid grid-cols-2 gap-3">
@@ -80,35 +81,6 @@ export default function AdminPage() {
       </div>
 
       {metrics && <SystemHealth metrics={metrics} />}
-
-      {/* Model source breakdown */}
-      <div className="mb-6 rounded-3xl border border-border bg-card p-5">
-        <div className="mb-3 flex items-center gap-2">
-          <Brain className="size-5 text-primary" />
-          <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            Model performance
-          </h2>
-        </div>
-        <div className="flex gap-4">
-          <div className="flex-1 rounded-2xl bg-green-50 border border-green-200 p-3 text-center">
-            <p className="text-2xl font-bold text-green-700">{stats.sourceBreakdown.efficientnet}</p>
-            <p className="text-xs text-green-600">EfficientNet classified</p>
-          </div>
-          <div className="flex-1 rounded-2xl bg-amber-50 border border-amber-200 p-3 text-center">
-            <p className="text-2xl font-bold text-amber-700">{stats.sourceBreakdown.gpt4o}</p>
-            <p className="text-xs text-amber-600">GPT-4o fallback</p>
-          </div>
-          <div className="flex-1 rounded-2xl bg-red-50 border border-red-200 p-3 text-center">
-            <p className="text-2xl font-bold text-red-700">{stats.sourceBreakdown.unknown}</p>
-            <p className="text-xs text-red-600">Unidentified</p>
-          </div>
-        </div>
-        <p className="mt-3 text-xs text-muted-foreground">
-          Model accuracy: {stats.totalMeals > 0
-            ? Math.round((stats.sourceBreakdown.efficientnet / stats.totalMeals) * 100)
-            : 0}% classified directly
-        </p>
-      </div>
 
       {/* Top foods */}
       <div className="mb-6 rounded-3xl border border-border bg-card p-5">

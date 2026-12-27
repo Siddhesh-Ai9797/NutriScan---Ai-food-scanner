@@ -1,0 +1,52 @@
+plugins {
+    id "com.android.application"
+}
+
+// appName, appId and siteHost are set in android/gradle.properties.
+
+android {
+    namespace = "com.siddheshpatil.nutriscan"
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = appId
+        minSdk = 24
+        targetSdk = 36
+        // Google Play needs a higher number for every upload.
+        versionCode = (System.getenv("VERSION_CODE") ?: "1").toInteger()
+        versionName = "1.0.${versionCode}"
+        resValue "string", "app_name", appName
+        manifestPlaceholders = [siteHost: siteHost]
+        resValue "string", "asset_statements",
+            "[{\\\"relation\\\": [\\\"delegate_permission/common.handle_all_urls\\\"], \\\"target\\\": {\\\"namespace\\\": \\\"web\\\", \\\"site\\\": \\\"https://${siteHost}\\\"}}]"
+    }
+
+    signingConfigs {
+        // The upload key is read from the environment and never stored in the project.
+        if (System.getenv("UPLOAD_KEYSTORE")) {
+            upload {
+                storeFile = file(System.getenv("UPLOAD_KEYSTORE"))
+                storePassword = System.getenv("UPLOAD_KEYSTORE_PASSWORD")
+                keyAlias = "upload"
+                keyPassword = System.getenv("UPLOAD_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled = false
+            signingConfig = signingConfigs.findByName("upload")
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation "com.google.androidbrowserhelper:androidbrowserhelper:2.7.2"
+    implementation "com.google.androidbrowserhelper:billing:1.2.0"
+}

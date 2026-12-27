@@ -1,9 +1,10 @@
 from fastapi import APIRouter, UploadFile, File, Form, HTTPException, Depends
 from services.auth_service import rate_limit
+from services.billing_service import require_pro
 from services.image_service import normalize_image, ImageError, NOT_AN_IMAGE
 from pydantic import BaseModel
 from typing import List, Optional
-from services.openai_client import chat_completion, message_text
+from services.openai_client import VISION_MODEL, chat_completion, message_text
 import os
 import json
 import re
@@ -13,8 +14,6 @@ from dotenv import load_dotenv
 load_dotenv(os.path.join(os.path.dirname(__file__), "../../.env"))
 
 router = APIRouter()
-
-GPT_MODEL  = "gpt-4o"
 
 
 class MenuDish(BaseModel):
@@ -55,7 +54,7 @@ class MenuScanResponse(BaseModel):
     remaining_calories: int
 
 
-@router.post("/scan-menu", response_model=MenuScanResponse, dependencies=[Depends(rate_limit("menu", 30))])
+@router.post("/scan-menu", response_model=MenuScanResponse, dependencies=[Depends(rate_limit("menu", 30)), Depends(rate_limit("menu-day", 15, 86400)), Depends(require_pro)])
 async def scan_menu(
     file              : UploadFile = File(...),
     calories_consumed : int        = Form(0),
@@ -139,21 +138,20 @@ IMPORTANT RULES:
   "readable_dishes", "recommendations" and "avoid", and explain in the summary that no menu was readable."""
 
     payload = {
-        "model"  : GPT_MODEL,
+        "model"  : VISION_MODEL,
         "messages": [
             {
                 "role"   : "user",
                 "content": [
                     {
                         "type"     : "image_url",
-                        "image_url": {"url": f"data:image/jpeg;base64,{image_b64}"},
+                        "image_url": {"url": f"data:image/jpeg;base64,{image_b64}", "detail": "high"},
                     },
                     {"type": "text", "text": prompt},
                 ],
             }
         ],
-        "max_tokens" : 900,
-        "temperature": 0.2,
+        "max_completion_tokens": 900,
     }
 
     body = await chat_completion(payload, feature="menu_scan", timeout=20.0)

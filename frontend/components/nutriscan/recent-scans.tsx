@@ -16,7 +16,7 @@ const MEAL_LABEL: Record<string, string> = {
 }
 
 export function RecentScans() {
-  const { loggedMeals, removeMeal, loadWeekly } = useStore()
+  const { loggedMeals, removeMeal, loadMeals } = useStore()
   const { user } = useAuth()
   const [adding, setAdding]         = useState(false)
   const [confirmId, setConfirmId]   = useState<string | null>(null)
@@ -30,7 +30,7 @@ export function RecentScans() {
     try {
       await deleteMeal(id)
       removeMeal(id)
-      if (user) loadWeekly(user.uid)
+      if (user) loadMeals(user.uid)
     } catch {
       setError("Couldn't delete that meal. Please try again.")
     } finally {
@@ -61,9 +61,7 @@ export function RecentScans() {
             <li key={scan.id}>
               <div className="flex w-full items-center gap-3 py-3 text-left">
                 <span className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-accent text-2xl">
-                  {scan.image && scan.image.startsWith("blob:")
-                    ? "🍽️"
-                    : "🍽️"}
+                  🍽️
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold text-foreground">

@@ -2,11 +2,13 @@
 Output guardrail, OpenAI wrapper costs, and the typed-name cache.
 """
 import asyncio
+import io
 
 import pytest
+from PIL import Image
 
-from services import metrics_service, nutrition_service, openai_client, ood_service
-from services.guardrail_service import NotFoodPhoto, check_per_100g, check_plate, FoodGate
+from services import metrics_service, nutrition_service, openai_client, vision_service
+from services.guardrail_service import NotFoodPhoto, check_per_100g, check_plate
 
 
 def _item(**overrides):
@@ -81,11 +83,6 @@ def test_per_100g_checks():
     assert "macros_over_100g" in check_per_100g(500, 60, 60, 10)
 
 
-def test_food_gate_fails_open_when_not_loaded():
-    gate = FoodGate()
-    assert gate.check(b"anything") == (True, None)
-
-
 # ── OpenAI wrapper records cost ───────────────────────────────────────────
 class _FakeResponse:
     def __init__(self, status, body):
@@ -121,11 +118,11 @@ def _fake_openai(monkeypatch, status=200, content='{"ok": true}', usage=None):
 
 def test_wrapper_prices_each_call(monkeypatch):
     _fake_openai(monkeypatch)
-    asyncio.run(openai_client.chat_completion({"model": "gpt-4o"}, feature="scan"))
-    asyncio.run(openai_client.chat_completion({"model": "gpt-4o-mini"}, feature="scan"))
+    asyncio.run(openai_client.chat_completion({"model": "gpt-6.1-terra"}, feature="scan"))
+    asyncio.run(openai_client.chat_completion({"model": "gpt-6-luna"}, feature="scan"))
     summary = metrics_service.summary(None)
-    assert summary["by_model"]["gpt-4o"]["cost_usd"] == pytest.approx(0.0045, abs=1e-4)
-    assert summary["by_model"]["gpt-4o-mini"]["cost_usd"] == pytest.approx(0.00027, abs=1e-4)
+    assert summary["by_model"]["gpt-6.1-terra"]["cost_usd"] == pytest.approx(0.0020, abs=1e-4)
+    assert summary["by_model"]["gpt-6-luna"]["cost_usd"] == pytest.approx(0.0002, abs=1e-4)
 
 
 def test_wrapper_returns_none_on_api_error(monkeypatch):
@@ -135,15 +132,38 @@ def test_wrapper_returns_none_on_api_error(monkeypatch):
 
 
 def test_detect_all_foods_runs_output_guardrail(monkeypatch):
-    content = '```json\n{"is_food": true, "primary_food": "dal", "hint_correct": true, ' \
+    content = '```json\n{"is_food": true, "primary_food": "dal", ' \
               '"items": [{"food": "dal", "weight_grams": 200, "calories": 230, "protein": 12, "carbs": 30, "fat": 6}], ' \
               '"total_calories": 999}\n```'
     calls = _fake_openai(monkeypatch, content=content)
-    plate, flags = asyncio.run(ood_service.detect_all_foods(b"img", "dal", model="gpt-4o-mini", detail="low"))
+    plate, flags = asyncio.run(vision_service.detect_all_foods(b"img"))
     assert plate["total_calories"] == 230
     assert "totals_recomputed" in flags
-    assert calls[0]["model"] == "gpt-4o-mini"
-    assert calls[0]["messages"][0]["content"][0]["image_url"]["detail"] == "low"
+    assert calls[0]["model"] == "gpt-6.1-terra"
+    assert calls[0]["reasoning_effort"] == "none"
+
+
+def test_no_call_uses_settings_the_new_models_refuse(client, user_headers, monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "test")
+    calls = _fake_openai(monkeypatch, content='{"is_food": true, "calories": 89, "protein": 1, "carbs": 23, "fat": 0}')
+    asyncio.run(vision_service.detect_all_foods(b"img"))
+    asyncio.run(vision_service.estimate_named_food(b"img", "dal"))
+    asyncio.run(nutrition_service.get_nutrition("dal"))
+    client.post("/chat", json={"message": "hi", "meals": []}, headers=user_headers)
+    photo = io.BytesIO()
+    Image.new("RGB", (64, 64), "white").save(photo, format="JPEG")
+    client.post("/scan-menu", files={"file": ("m.jpg", photo.getvalue(), "image/jpeg")}, headers=user_headers)
+    assert len(calls) == 5
+    for call in calls:
+        assert not {"max_tokens", "temperature", "top_p", "stop"} & call.keys()
+        assert call["model"].startswith("gpt-6")
+        assert call["reasoning_effort"] == "none" and call["max_completion_tokens"] > 0
+
+
+def test_older_models_are_not_sent_the_new_setting(monkeypatch):
+    calls = _fake_openai(monkeypatch)
+    asyncio.run(openai_client.chat_completion({"model": "gpt-4o"}, feature="scan"))
+    assert "reasoning_effort" not in calls[0]
 
 
 # ── Typed-name cache ──────────────────────────────────────────────────────

@@ -22,7 +22,6 @@ export type AdminStats = {
   avgCalories     : number
   topFoods        : { name: string; count: number }[]
   recentUploads   : AdminMeal[]
-  sourceBreakdown : { efficientnet: number; gpt4o: number; unknown: number }
 }
 
 // ── Fetch all meals for admin ─────────────────────────────────────────────
@@ -55,13 +54,6 @@ export async function fetchAdminStats(): Promise<AdminStats> {
     .slice(0, 10)
     .map(([name, count]) => ({ name, count }))
 
-  // Source breakdown
-  const sourceBreakdown = {
-    efficientnet: meals.filter((m) => m.source === "efficientnet").length,
-    gpt4o       : meals.filter((m) => m.source === "gpt4o").length,
-    unknown     : meals.filter((m) => m.source === "unknown").length,
-  }
-
   // Recent uploads with photos
   const recentUploads = meals.filter((m) => m.imageUrl).slice(0, 20)
 
@@ -72,7 +64,6 @@ export async function fetchAdminStats(): Promise<AdminStats> {
     avgCalories,
     topFoods,
     recentUploads,
-    sourceBreakdown,
   }
 }
 // ── Backend monitoring (routes, guardrails, cache, cost) ──────────────────
@@ -82,8 +73,7 @@ export type MetricsWindow = {
   routes            : Record<string, number>
   cache_hit_pct     : number | null
   blocked_pct       : number | null
-  fast_path_pct     : number | null
-  escalated_pct     : number | null
+  retried_pct       : number | null
   error_pct         : number | null
   guardrails        : Record<string, number>
   latency_ms        : { p50: number | null; p95: number | null }
@@ -98,5 +88,4 @@ export type AdminMetrics = {
   window   : MetricsWindow
   all_time : MetricsWindow
   caches   : Record<"photo" | "name", { size: number; hits: number; misses: number; hit_pct: number | null }>
-  food_gate: { enabled: boolean; ready: boolean; failed: boolean; threshold: number }
 }

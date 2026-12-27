@@ -3,7 +3,7 @@ Small in-memory caches so the same work is not paid for twice.
 
 photo_cache: keyed by the SHA-256 of the cleaned photo. A re-upload, a double
 tap, or a retry after a slow network gets the earlier result without another
-GPT-4o call. Only the analysis is cached, never the user's S3 link.
+OpenAI call. Only the analysis is cached, never the user's S3 link.
 
 name_cache: keyed by a normalised food name, for the typed nutrition lookup.
 

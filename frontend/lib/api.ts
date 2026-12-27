@@ -15,6 +15,19 @@ export async function apiFetch(path: string, init: RequestInit = {}): Promise<Re
   return fetch(`${API_URL}${path}`, { ...init, headers })
 }
 
+// 402 means the free plan does not cover this; the app then opens the plan page.
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message)
+  }
+}
+
+export async function throwIfFailed(response: Response): Promise<void> {
+  if (response.ok) return
+  if (response.status === 402) window.dispatchEvent(new Event("nutriscan:upgrade"))
+  throw new ApiError(await apiErrorMessage(response), response.status)
+}
+
 // Turns an error response into a message a user can act on.
 export async function apiErrorMessage(response: Response): Promise<string> {
   try {
@@ -36,20 +49,25 @@ export async function scanFood(file: File): Promise<ScanResult> {
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), 120000) // 2 min timeout
 
-  const response = await apiFetch("/predict", {
-    method: "POST",
-    body: formData,
-    signal: controller.signal,
-  })
-  clearTimeout(timeout)
+  let response: Response
+  try {
+    response = await apiFetch("/predict", {
+      method: "POST",
+      body: formData,
+      signal: controller.signal,
+    })
+  } catch {
+    throw new Error("We couldn't reach our server. Check your internet connection and try again.")
+  } finally {
+    clearTimeout(timeout)
+  }
 
-  if (!response.ok) throw new Error(await apiErrorMessage(response))
+  await throwIfFailed(response)
 
   const data = await response.json()
 
   return {
     name: data.food ?? "Unknown food",
-    confidence: data.confidence ?? 0,
     calories: data.calories ?? 0,
     macros: {
       protein: data.protein ?? 0,
@@ -58,16 +76,19 @@ export async function scanFood(file: File): Promise<ScanResult> {
     },
     // The S3 copy is private; preview the photo straight from the device.
     image: URL.createObjectURL(file),
-    predictions: (data.top5 ?? []).map((p: { food: string; confidence: number }) => ({
-      name: p.food.replace(/_/g, " "),
-      confidence: Math.round(p.confidence * 100),
-    })),
     weightGrams: data.weight_grams,
     serving: data.serving,
     source: data.source,
-    isOod: data.is_ood,
     message: data.message,
     imageUrl: data.image_url,
+    items: (data.items ?? []).map((i: Record<string, unknown>) => ({
+      name: String(i.food ?? "Food"),
+      calories: Math.round(Number(i.calories) || 0),
+      protein: Number(i.protein) || 0,
+      carbs: Number(i.carbs) || 0,
+      fat: Number(i.fat) || 0,
+      weightGrams: Number(i.weight_grams) || null,
+    })),
   }
 }
 
@@ -110,7 +131,7 @@ export async function askCoach(
     }),
   })
 
-  if (!response.ok) throw new Error(await apiErrorMessage(response))
+  await throwIfFailed(response)
   const data = await response.json()
   return data.reply
 }
@@ -151,7 +172,7 @@ export async function scanMenu(
     body: formData,
   })
 
-  if (!response.ok) throw new Error(await apiErrorMessage(response))
+  await throwIfFailed(response)
   return response.json()
 }
 

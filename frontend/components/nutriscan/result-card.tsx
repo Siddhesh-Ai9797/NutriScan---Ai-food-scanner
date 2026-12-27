@@ -8,6 +8,7 @@ import { MacroCards } from "./macro-cards"
 import { MacroDonut } from "./macro-donut"
 import { Button } from "@/components/ui/button"
 import { apiFetch, apiErrorMessage } from "@/lib/api"
+import { EstimateNote } from "./estimate-note"
 
 
 type ConfirmState = "confirming" | "editing" | "loading" | "confirmed"
@@ -33,8 +34,8 @@ export function ResultCard({
   const [error, setError]                 = useState<string | null>(null)
   const [showItems, setShowItems]         = useState(false)
 
-  const items     = (result as any).items ?? []
-  const multiItem = (result as any).multi_item ?? false
+  const items     = currentResult.items ?? []
+  const multiItem = items.length > 1
 
   // ── User confirms food name ───────────────────────────────────────────
   async function handleConfirm() {
@@ -45,8 +46,8 @@ export function ResultCard({
         headers: { "Content-Type": "application/json" },
         body   : JSON.stringify({
           food_name : currentResult.name,
-          image_url : (result as any).imageUrl ?? null,
-          source    : result.source ?? "efficientnet",
+          image_url : result.imageUrl ?? null,
+          source    : result.source ?? "openai",
           calories  : currentResult.calories,
           protein   : currentResult.macros.protein,
           carbs     : currentResult.macros.carbs,
@@ -91,6 +92,7 @@ export function ResultCard({
         },
         weightGrams: data.weight_grams ?? currentResult.weightGrams,
         serving    : data.serving ?? currentResult.serving,
+        items      : [],   // the old list no longer matches the corrected plate
       }
       setCurrentResult(updated)
       setConfirmState("confirmed")
@@ -102,7 +104,7 @@ export function ResultCard({
           headers: { "Content-Type": "application/json" },
           body   : JSON.stringify({
             food_name : editedName.trim(),
-            image_url : (result as any).imageUrl ?? null,
+            image_url : result.imageUrl ?? null,
             source    : "user_correction",
             calories  : updated.calories,
             protein   : updated.macros.protein,
@@ -124,19 +126,13 @@ export function ResultCard({
       <div className="overflow-hidden rounded-3xl border border-border bg-card">
         <div className="relative aspect-[16/10] w-full">
           <Image
-            src={currentResult.image || "/placeholder.svg"}
+            src={currentResult.image || "/icon-512.png"}
             alt={currentResult.name}
             fill
             sizes="(max-width: 768px) 100vw, 480px"
             className="object-cover"
             priority
           />
-          {currentResult.confidence > 0 && (
-            <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-success px-2.5 py-1 text-xs font-semibold text-primary-foreground">
-              <Check className="size-3.5" />
-              {currentResult.confidence}% match
-            </span>
-          )}
           {multiItem && (
             <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-primary px-2.5 py-1 text-xs font-semibold text-primary-foreground">
               {items.length} items detected
@@ -236,13 +232,13 @@ export function ResultCard({
 
               {showItems && (
                 <div className="mt-2 flex flex-col gap-2">
-                  {items.map((item: any, i: number) => (
+                  {items.map((item, i) => (
                     <div key={i} className="flex items-center justify-between rounded-xl border border-border bg-secondary px-4 py-2.5">
                       <div>
-                        <p className="text-sm font-medium text-foreground capitalize">{item.food}</p>
+                        <p className="text-sm font-medium text-foreground capitalize">{item.name}</p>
                         <p className="text-xs text-muted-foreground">
                           P:{item.protein}g · C:{item.carbs}g · F:{item.fat}g
-                          {item.weight_grams ? ` · ${item.weight_grams}g` : ""}
+                          {item.weightGrams ? ` · ${item.weightGrams}g` : ""}
                         </p>
                       </div>
                       <span className="text-sm font-semibold text-foreground">
@@ -281,6 +277,7 @@ export function ResultCard({
           <div className="mt-4">
             <MacroCards macros={currentResult.macros} />
           </div>
+          <EstimateNote className="mt-4" />
         </div>
       </div>
 
