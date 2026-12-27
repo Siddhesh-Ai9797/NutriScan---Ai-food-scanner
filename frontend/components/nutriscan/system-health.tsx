@@ -8,16 +8,13 @@ const ms  = (v: number | null) => (v === null ? "–" : v >= 1000 ? `${(v / 1000
 const usd = (v: number | null) => (v === null ? "–" : `$${v < 0.01 ? v.toFixed(4) : v.toFixed(2)}`)
 
 const RULE_NAMES: Record<string, string> = {
-  clip_not_food           : "Not food (CLIP)",
-  llm_not_food            : "Not food (GPT-4o)",
-  fast_disputed_classifier: "Mini model disputed EfficientNet",
-  fast_said_not_food      : "Mini model unsure, escalated",
+  not_food                : "Not food",
   totals_recomputed       : "Totals fixed",
   calories_below_macros   : "Calories fixed to match macros",
   impossible_density      : "Impossible item dropped",
   negative_value          : "Negative number fixed",
   plate_too_large         : "Plate over 6000 kcal rejected",
-  llm_failed              : "Model call failed",
+  llm_failed              : "OpenAI call failed",
 }
 
 export function SystemHealth({ metrics }: { metrics: AdminMetrics }) {
@@ -39,7 +36,7 @@ export function SystemHealth({ metrics }: { metrics: AdminMetrics }) {
         <Tile label="p50 latency" value={ms(day.latency_ms.p50)} />
         <Tile label="p95 latency" value={ms(day.latency_ms.p95)} />
         <Tile label="Cache hits" value={pct(day.cache_hit_pct)} />
-        <Tile label="Cheap model" value={pct(day.fast_path_pct)} />
+        <Tile label="Tried twice" value={pct(day.retried_pct)} />
         <Tile label="Blocked" value={pct(day.blocked_pct)} />
         <Tile label="Cost per scan" value={usd(day.avg_cost_per_scan)} />
         <Tile label="All AI cost" value={usd(day.total_llm_cost_usd)} />
@@ -63,8 +60,7 @@ export function SystemHealth({ metrics }: { metrics: AdminMetrics }) {
       )}
 
       <p className="mt-4 text-xs text-muted-foreground">
-        Food check: {metrics.food_gate.ready ? "CLIP ready" : metrics.food_gate.failed ? "CLIP failed to load, GPT-4o check only" : "CLIP loading"}
-        {" · "}Name cache hits: {pct(metrics.caches.name.hit_pct)}
+        Name cache hits: {pct(metrics.caches.name.hit_pct)}
         {" · "}{all.scans} scans since last deploy
       </p>
     </div>
@@ -82,9 +78,8 @@ function Tile({ label, value }: { label: string; value: string | number }) {
 
 const ROUTE_COLOURS: Record<string, string> = {
   cache    : "bg-sky-400",
-  fast     : "bg-green-500",
-  full     : "bg-amber-500",
-  escalated: "bg-orange-600",
+  scan     : "bg-green-500",
+  retried  : "bg-amber-500",
   blocked  : "bg-red-500",
   failed   : "bg-zinc-400",
   rejected : "bg-zinc-300",

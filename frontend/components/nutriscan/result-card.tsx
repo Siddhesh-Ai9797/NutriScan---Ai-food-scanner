@@ -47,7 +47,7 @@ export function ResultCard({
         body   : JSON.stringify({
           food_name : currentResult.name,
           image_url : result.imageUrl ?? null,
-          source    : result.source ?? "efficientnet",
+          source    : result.source ?? "openai",
           calories  : currentResult.calories,
           protein   : currentResult.macros.protein,
           carbs     : currentResult.macros.carbs,
@@ -133,12 +133,6 @@ export function ResultCard({
             className="object-cover"
             priority
           />
-          {currentResult.confidence > 0 && (
-            <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-success px-2.5 py-1 text-xs font-semibold text-primary-foreground">
-              <Check className="size-3.5" />
-              {currentResult.confidence}% match
-            </span>
-          )}
           {multiItem && (
             <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-primary px-2.5 py-1 text-xs font-semibold text-primary-foreground">
               {items.length} items detected

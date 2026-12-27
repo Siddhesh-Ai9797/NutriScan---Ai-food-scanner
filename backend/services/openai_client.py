@@ -1,7 +1,13 @@
 """
 One place for every OpenAI call, so each one is timed, counted and priced.
+
+Models can be changed with settings, without touching the code:
+    VISION_MODEL         looks at food and menu photos
+    VISION_BACKUP_MODEL  used once when the first photo call fails
+    TEXT_MODEL           NutriCoach and typed food names
 """
 import json
+import logging
 import os
 import time
 
@@ -10,6 +16,32 @@ import httpx
 from services import metrics_service
 
 OPENAI_URL = "https://api.openai.com/v1/chat/completions"
+
+VISION_MODEL        = os.getenv("VISION_MODEL", "gpt-6.1-terra")
+VISION_BACKUP_MODEL = os.getenv("VISION_BACKUP_MODEL", "gpt-6-luna")
+TEXT_MODEL          = os.getenv("TEXT_MODEL", "gpt-6-luna")
+
+log = logging.getLogger("nutriscan.openai")
+
+
+def _with_model_settings(payload: dict) -> dict:
+    """
+    GPT 6 models think before answering unless told not to, which is slower and
+    costs more. The older gpt-4 models do not know this setting.
+    """
+    if str(payload.get("model", "")).startswith("gpt-4"):
+        return payload
+    return {"reasoning_effort": "none", **payload}
+
+
+def _log_refusal(model: str, response: httpx.Response) -> None:
+    """Logs why OpenAI refused, without any user content."""
+    try:
+        error = response.json().get("error") or {}
+    except (ValueError, AttributeError):
+        error = {}
+    log.error("OpenAI refused %s: status=%s code=%s param=%s type=%s",
+              model, response.status_code, error.get("code"), error.get("param"), error.get("type"))
 
 
 async def chat_completion(payload: dict, feature: str, timeout: float = 20.0) -> dict | None:
@@ -27,10 +59,12 @@ async def chat_completion(payload: dict, feature: str, timeout: float = 20.0) ->
     body = None
     try:
         async with httpx.AsyncClient(timeout=timeout) as client:
-            response = await client.post(OPENAI_URL, headers=headers, json=payload)
+            response = await client.post(OPENAI_URL, headers=headers, json=_with_model_settings(payload))
         status = response.status_code
         if status == 200:
             body = response.json()
+        else:
+            _log_refusal(model, response)
     except (httpx.HTTPError, ValueError):
         status = None
 

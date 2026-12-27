@@ -20,7 +20,7 @@ from services import play_service
 UID = "user-1"
 PLATE = {
     "items": [{"food": "biryani", "calories": 600, "protein": 30, "carbs": 70, "fat": 20}],
-    "primary_food": "biryani", "hint_correct": True,
+    "primary_food": "biryani",
     "total_calories": 600, "total_protein": 30, "total_carbs": 70, "total_fat": 20,
 }
 
@@ -49,11 +49,9 @@ def billing_enabled(monkeypatch, table):
 @pytest.fixture
 def scanner(monkeypatch):
     result = {"plate": PLATE}
-    predict_router.classifier.predict.return_value = ("biryani", 0.99, False)
-    predict_router.classifier.top5_predictions.return_value = []
 
     async def detect(*args, **kwargs):
-        return (dict(result["plate"]) if result["plate"] else None), []
+        return (dict(result["plate"]), []) if result["plate"] else (None, ["no_items"])
     monkeypatch.setattr(predict_router, "detect_all_foods", detect)
     monkeypatch.setattr(predict_router, "upload_food_photo", lambda **kw: "https://example.com/p.jpg")
     return result

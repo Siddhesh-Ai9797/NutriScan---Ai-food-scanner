@@ -68,7 +68,6 @@ export async function scanFood(file: File): Promise<ScanResult> {
 
   return {
     name: data.food ?? "Unknown food",
-    confidence: data.confidence ?? 0,
     calories: data.calories ?? 0,
     macros: {
       protein: data.protein ?? 0,
@@ -77,14 +76,9 @@ export async function scanFood(file: File): Promise<ScanResult> {
     },
     // The S3 copy is private; preview the photo straight from the device.
     image: URL.createObjectURL(file),
-    predictions: (data.top5 ?? []).map((p: { food: string; confidence: number }) => ({
-      name: p.food.replace(/_/g, " "),
-      confidence: Math.round(p.confidence * 100),
-    })),
     weightGrams: data.weight_grams,
     serving: data.serving,
     source: data.source,
-    isOod: data.is_ood,
     message: data.message,
     imageUrl: data.image_url,
     items: (data.items ?? []).map((i: Record<string, unknown>) => ({

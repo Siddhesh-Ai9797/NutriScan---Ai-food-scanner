@@ -32,8 +32,8 @@ if not logger.handlers:
 
 # US dollars per 1 million tokens. Check OpenAI's pricing page if these change.
 PRICES = {
-    "gpt-4o"     : {"input": 2.50, "output": 10.00},
-    "gpt-4o-mini": {"input": 0.15, "output": 0.60},
+    "gpt-6.1-terra": {"input": 1.00, "output": 5.00},
+    "gpt-6-luna"   : {"input": 0.10, "output": 0.50},
 }
 
 WINDOW_SIZE   = 5000
@@ -52,7 +52,7 @@ def cost_usd(model: str, prompt_tokens: int, completion_tokens: int) -> float:
 class ScanTrace:
     """Everything that happened during one photo scan."""
     endpoint     : str = "predict"
-    route        : str = "pending"      # cache, fast, escalated, full, blocked, failed
+    route        : str = "pending"      # cache, scan, retried, blocked, failed, rejected
     models       : list = field(default_factory=list)
     llm_calls    : int = 0
     tokens_in    : int = 0
@@ -248,8 +248,7 @@ def summary(hours: float | None = None) -> dict:
         "routes"           : routes,
         "cache_hit_pct"    : share(routes.get("cache", 0)),
         "blocked_pct"      : share(routes.get("blocked", 0)),
-        "fast_path_pct"    : share(routes.get("fast", 0)),
-        "escalated_pct"    : share(routes.get("escalated", 0)),
+        "retried_pct"      : share(routes.get("retried", 0)),
         "error_pct"        : share(errors),
         "guardrails"       : guardrails,
         "latency_ms"       : {"p50": _percentile(latencies, 50), "p95": _percentile(latencies, 95)},

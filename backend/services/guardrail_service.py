@@ -1,125 +1,14 @@
 """
-Guardrails around the scan pipeline.
-
-Input guardrail: a zero-shot CLIP check that the photo shows food or drink
-before any paid GPT-4o call. CLIP needs no training: it compares the photo
-with short text prompts like "a photo of food" and "a selfie".
-
-Output guardrail: GPT-4o's nutrition JSON is checked before a user sees it.
-Numbers must be real, non-negative and physically possible, and totals are
-rebuilt from the items so they always add up.
-
-If CLIP cannot load, the input check steps aside (fails open) and GPT-4o's
-own "is_food" answer is the backstop.
+Checks on what the OpenAI API says about a photo or a food name, before a user
+sees it. Numbers must be real, non-negative and physically possible, and totals
+are rebuilt from the items so they always add up. A photo without food is
+turned away with a clear message.
 """
-import io
-import logging
-import os
 import re
-import threading
-
-logger = logging.getLogger("nutriscan.guardrails")
-
-# ── Input guardrail: is this a food photo? ────────────────────────────────
-CLIP_MODEL_NAME  = os.getenv("CLIP_MODEL_NAME", "openai/clip-vit-base-patch32")
-FOOD_GATE_ON     = os.getenv("FOOD_GATE", "on").lower() != "off"
-# Share of CLIP's belief that must go to the food prompts. Kept low on purpose:
-# blocking a real meal is worse than paying for one extra GPT-4o call.
-FOOD_THRESHOLD   = float(os.getenv("FOOD_GATE_THRESHOLD", "0.30"))
-
-FOOD_PROMPTS = [
-    "a photo of food",
-    "a photo of a meal on a plate",
-    "a photo of a dish of cooked food",
-    "a photo of a drink in a glass or cup",
-    "a photo of fruit or vegetables",
-    "a photo of a snack or dessert",
-    "a photo of packaged food",
-]
-NOT_FOOD_PROMPTS = [
-    "a selfie of a person",
-    "a photo of people",
-    "a screenshot of a phone or computer screen",
-    "a photo of a document or text",
-    "a photo of an animal",
-    "a photo of a room or furniture",
-    "a photo of a car or street",
-    "a photo of a landscape",
-    "a photo of an everyday object",
-]
 
 NOT_FOOD_MESSAGE = (
     "This photo doesn't look like food. Please take a clear photo of your meal or drink."
 )
-
-
-class FoodGate:
-    """Zero-shot CLIP food check. Loads in the background so startup stays fast."""
-
-    def __init__(self):
-        self.ready = False
-        self.failed = False
-        self._model = None
-        self._processor = None
-        self._text_features = None
-        self._lock = threading.Lock()
-
-    def start_loading(self):
-        if not FOOD_GATE_ON or self.ready or self.failed:
-            return
-        threading.Thread(target=self._load, daemon=True).start()
-
-    def _load(self):
-        with self._lock:
-            if self.ready or self.failed:
-                return
-            try:
-                import torch
-                from transformers import CLIPModel, CLIPProcessor
-
-                model = CLIPModel.from_pretrained(CLIP_MODEL_NAME)
-                model.eval()
-                processor = CLIPProcessor.from_pretrained(CLIP_MODEL_NAME)
-                with torch.no_grad():
-                    text = processor(text=FOOD_PROMPTS + NOT_FOOD_PROMPTS, return_tensors="pt", padding=True)
-                    features = model.get_text_features(**text)
-                    features = features / features.norm(dim=-1, keepdim=True)
-                self._model, self._processor, self._text_features = model, processor, features
-                self.ready = True
-                logger.info("CLIP food gate ready (%s)", CLIP_MODEL_NAME)
-            except Exception as e:  # noqa: BLE001
-                self.failed = True
-                logger.warning("CLIP food gate unavailable, failing open: %s", e)
-
-    def food_probability(self, image_bytes: bytes) -> float | None:
-        """Share of probability on food prompts, or None when the gate is not available."""
-        if not self.ready:
-            return None
-        import torch
-        from PIL import Image
-
-        image = Image.open(io.BytesIO(image_bytes)).convert("RGB")
-        with torch.no_grad():
-            pixels = self._processor(images=image, return_tensors="pt")
-            features = self._model.get_image_features(**pixels)
-            features = features / features.norm(dim=-1, keepdim=True)
-            logits = self._model.logit_scale.exp() * features @ self._text_features.T
-            probs = logits.softmax(dim=-1)[0]
-        return float(probs[: len(FOOD_PROMPTS)].sum())
-
-    def check(self, image_bytes: bytes) -> tuple[bool, float | None]:
-        """Returns (looks_like_food, food_probability). Fails open on any problem."""
-        try:
-            prob = self.food_probability(image_bytes)
-        except Exception as e:  # noqa: BLE001
-            logger.warning("CLIP check failed, allowing photo: %s", e)
-            return True, None
-        if prob is None:
-            return True, None
-        return prob >= FOOD_THRESHOLD, round(prob, 4)
-
-
-food_gate = FoodGate()
 
 
 # ── Output guardrail: are the nutrition numbers sensible? ─────────────────
@@ -152,7 +41,7 @@ def _clean_name(value) -> str:
 
 def check_plate(data: dict | None) -> tuple[dict | None, list[str]]:
     """
-    Validates GPT-4o's plate JSON.
+    Validates the plate JSON from the OpenAI API.
 
     Returns (clean_result, flags). clean_result is None when nothing usable is
     left. flags name every rule that fired, for monitoring.
@@ -234,12 +123,10 @@ def check_plate(data: dict | None) -> tuple[dict | None, list[str]]:
         flags.append("totals_recomputed")
 
     primary = _clean_name(data.get("primary_food")) or items[0]["food"]
-    hint_correct = data.get("hint_correct")
     return {
         "items"       : items,
         **totals,
         "primary_food": primary,
-        "hint_correct": hint_correct if isinstance(hint_correct, bool) else None,
     }, flags
 
 

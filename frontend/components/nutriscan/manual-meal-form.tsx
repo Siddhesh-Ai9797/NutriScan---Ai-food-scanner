@@ -62,11 +62,9 @@ export function ManualMealForm({ uid, onClose }: { uid: string; onClose: () => v
     const id = newMealId()
     const result: ScanResult = {
       name       : found.name,
-      confidence : 0,
       calories   : found.calories,
       macros     : { protein: found.protein, carbs: found.carbs, fat: found.fat },
       image      : "",
-      predictions: [],
       weightGrams: gramsNum,
       serving    : found.serving,
       source     : "manual",

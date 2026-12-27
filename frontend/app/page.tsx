@@ -107,7 +107,7 @@ function AppShell({
     try {
       const data = await scanFood(file)
 
-      if (data.isOod && data.source === "unknown") {
+      if (data.source === "unknown") {
         setScanState("unknown")
         return
       }
@@ -128,7 +128,7 @@ function AppShell({
         meal,
         weightGrams: data.weightGrams ?? null,
         serving: data.serving ?? null,
-        source: data.source ?? "efficientnet",
+        source: data.source ?? "openai",
         imageUrl: data.imageUrl ?? null,
       }, mealId))
       const saved = save().then(

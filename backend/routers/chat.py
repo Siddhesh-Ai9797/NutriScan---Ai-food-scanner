@@ -4,15 +4,13 @@ from services.billing_service import require_pro
 from pydantic import BaseModel
 from typing import List, Optional, Literal
 from pydantic import Field
-from services.openai_client import chat_completion, message_text
+from services.openai_client import TEXT_MODEL, chat_completion, message_text
 import os
 from dotenv import load_dotenv
 
 load_dotenv(os.path.join(os.path.dirname(__file__), "../../.env"))
 
 router = APIRouter()
-
-GPT_MODEL  = "gpt-4o"
 
 
 class MealContext(BaseModel):
@@ -156,14 +154,13 @@ TONE:
 - Culturally aware and never biased towards any cuisine"""
 
     payload = {
-        "model"      : GPT_MODEL,
+        "model"      : TEXT_MODEL,
         "messages"   : [
             {"role": "system", "content": system_prompt},
             *[{"role": m.role, "content": m.content} for m in request.history],
             {"role": "user",   "content": request.message},
         ],
-        "max_tokens" : 300,
-        "temperature": 0.7,
+        "max_completion_tokens": 300,
     }
 
     body = await chat_completion(payload, feature="coach", timeout=15.0)

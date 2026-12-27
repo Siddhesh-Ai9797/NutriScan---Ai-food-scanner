@@ -4,22 +4,14 @@ export type Macros = {
   fat: number // grams
 }
 
-export type Prediction = {
-  name: string
-  confidence: number // 0-100
-}
-
 export type ScanResult = {
   name: string
-  confidence: number
   calories: number
   macros: Macros
   image: string
-  predictions: Prediction[]
   weightGrams?: number
   serving?: string
   source?: string
-  isOod?: boolean
   message?: string
   imageUrl?: string | null
   items?: FoodItem[]

@@ -1,7 +1,7 @@
 """
 Sign-in checks and per-user limits for the API.
 
-Every paid endpoint (GPT-4o, S3, DynamoDB) requires a Firebase ID token sent
+Every paid endpoint (OpenAI, S3, DynamoDB) requires a Firebase ID token sent
 as `Authorization: Bearer <token>`. Tokens are verified locally against
 Google's public signing certificates, so no Firebase service account is needed.
 """

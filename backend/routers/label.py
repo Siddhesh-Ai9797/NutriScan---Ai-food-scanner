@@ -28,7 +28,7 @@ table    = dynamodb.Table(DYNAMODB_TABLE)
 class LabelRequest(BaseModel):
     food_name : str
     image_url : Optional[str] = None
-    source    : str  = "efficientnet"  # efficientnet / gpt4o / user_correction
+    source    : str  = "openai"  # openai / user_correction
     calories  : Optional[float] = None
     protein   : Optional[float] = None
     carbs     : Optional[float] = None
@@ -65,7 +65,7 @@ async def save_label(request: LabelRequest, uid: str = Depends(require_user)):
         raise HTTPException(status_code=400, detail="Food name cannot be empty.")
     # Only photos this API uploaded; the retrain pipeline downloads these URLs.
     image_url = request.image_url if request.image_url and key_from_photo_url(request.image_url, uid) else None
-    if request.source not in ("efficientnet", "gpt4o", "user_correction"):
+    if request.source not in ("openai", "gpt4o", "user_correction"):
         raise HTTPException(status_code=400, detail="Unknown label source.")
 
     label_id = str(uuid.uuid4())

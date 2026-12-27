@@ -1,5 +1,4 @@
 import os
-from contextlib import asynccontextmanager
 from typing import Optional
 from dotenv import load_dotenv
 
@@ -10,20 +9,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from routers import predict, label, chat, menu, profile, account, billing
 from services.nutrition_service import get_nutrition as _get_nutrition, NotAFoodError
-from services.ood_service import estimate_named_food
+from services.vision_service import estimate_named_food
 from services.s3_service import download_food_photo, signed_photo_url
 from services.auth_service import APP_NAME, require_user, require_admin, rate_limit
 from services.billing_service import app_url, require_verified
 from services import metrics_service
 from services.cache_service import photo_cache, name_cache
-from services.guardrail_service import food_gate, FOOD_GATE_ON, FOOD_THRESHOLD
-
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    # CLIP loads in a background thread; scans fail open until it is ready.
-    food_gate.start_loading()
-    yield
-
 
 def _start_crash_alerts():
     """Sends server errors to Sentry when SENTRY_DSN is set. Photos, bodies and user details stay out."""
@@ -40,7 +31,6 @@ def _start_crash_alerts():
 _start_crash_alerts()
 
 app = FastAPI(
-    lifespan    = lifespan,
     title       = "NutriScan AI",
     description = "AI-powered food nutrition scanner with personalized coaching.",
     version     = "2.0.0",
@@ -93,12 +83,6 @@ def admin_metrics(hours: Optional[float] = Query(24, gt=0, le=24 * 400)):
         "window"   : metrics_service.summary(hours),
         "all_time" : metrics_service.summary(None),
         "caches"   : {"photo": photo_cache.stats(), "name": name_cache.stats()},
-        "food_gate": {
-            "enabled"  : FOOD_GATE_ON,
-            "ready"    : food_gate.ready,
-            "failed"   : food_gate.failed,
-            "threshold": FOOD_THRESHOLD,
-        },
     }
 
 
@@ -160,9 +144,9 @@ class EstimateRequest(BaseModel):
 async def estimate_corrected_food(request: EstimateRequest, uid: str = Depends(require_user)):
     """
     Called when the user corrects a scanned food's name.
-    Sends the original photo plus the corrected name to GPT-4o so the whole
+    Sends the original photo plus the corrected name to the OpenAI API so the whole
     plate is estimated, keeping the portion from the scan. Falls back to the
-    per-100g lookup scaled by `grams` if the photo is missing or GPT-4o fails.
+    per-100g lookup scaled by `grams` if the photo is missing or the OpenAI API fails.
     """
     food = request.food.strip()
     if not food:
@@ -178,7 +162,7 @@ async def estimate_corrected_food(request: EstimateRequest, uid: str = Depends(r
             return {
                 **estimate,
                 "serving": f"{estimate['weight_grams']}g" if estimate.get("weight_grams") else "full plate",
-                "source" : "gpt4o_photo",
+                "source" : "openai_photo",
             }
 
     return await get_nutrition_by_name(food=food, grams=request.grams)

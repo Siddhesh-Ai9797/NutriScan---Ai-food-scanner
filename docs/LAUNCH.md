@@ -24,7 +24,7 @@ Then change it in these places:
 
 ## 2. After merging
 
-- Run `pipeline/build_lambda.sh` and upload the new zip to the daily alert Lambda, so it uses the 3 user rule.
+- The daily alert Lambda and the retraining pipeline no longer affect the live app. Switch the Lambda's schedule off if you do not plan to train again.
 - Turn on `REQUIRE_VERIFIED_EMAIL=on` on Railway once your current users have had time to confirm their email.
 - For crash alerts, make a free Sentry account with two projects. Put the Python one in `SENTRY_DSN` on Railway and the browser one in `NEXT_PUBLIC_SENTRY_DSN` on Vercel.
 
@@ -32,7 +32,7 @@ Then change it in these places:
 
 Leave `BILLING` unset until all of this is done and tested.
 
-**Prices, chosen on December 27, 2026: 4.99 USD a month or 29.99 USD a year. Free has 3 scans a day, Pro has 30.** One scan costs about 0.6 cents in AI calls, so 6 scans a day cost about 1.10 USD a month. That is an estimate from prompt sizes. Check the real cost on the admin page after launch.
+**Prices, chosen on December 27, 2026: 4.99 USD a month or 29.99 USD a year. Free has 3 scans a day, Pro has 30.** One scan should cost about half a cent or less in OpenAI calls, so 6 scans a day cost about 0.90 USD a month. That is an estimate from token prices. Check the real cost on the admin page after launch.
 
 1. The DynamoDB table `nutriscan-users` already exists: string partition key `pk`, on-demand billing, TTL on the attribute `ttl`.
 2. **Stripe, for the website.** Create a product called Pro with two prices: 4.99 USD monthly and 29.99 USD yearly. Switch on the customer portal with cancelling allowed. Add a webhook to `https://<railway address>/billing/stripe-webhook` for `checkout.session.completed` and `customer.subscription.created`, `.updated` and `.deleted`.

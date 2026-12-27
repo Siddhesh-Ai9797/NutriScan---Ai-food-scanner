@@ -7,30 +7,13 @@ from dotenv import load_dotenv
 from services import metrics_service
 from services.guardrail_service import NotFoodPhoto, check_plate
 from services.nutrition_service import NotAFoodError
-from services.openai_client import chat_completion, parse_json_reply
+from services.openai_client import VISION_MODEL, chat_completion, parse_json_reply
 
 load_dotenv(os.path.join(os.path.dirname(__file__), "../../.env"))
 
-GPT_MODEL = "gpt-4o"
 
-
-FULL_MODEL = os.getenv("FULL_VISION_MODEL", "gpt-4o")
-FAST_MODEL = os.getenv("FAST_VISION_MODEL", "gpt-4o-mini")
-
-
-def _plate_prompt(primary_food: str | None) -> str:
-    # The EfficientNet guess is only a hint. The model only knows 101 Food-101 classes,
-    # so for dishes outside that list (biryani, dal, dosa...) it confidently picks the
-    # closest class. The vision model must check the guess against the photo, not repeat it.
-    readable_hint = primary_food.replace("_", " ") if primary_food else None
-    primary_hint = (
-        f"A fast image classifier guessed the main dish is '{readable_hint}'. "
-        "That classifier only knows 101 common Western dishes, so it is often wrong for "
-        "regional cuisine such as Indian, Asian, or Latin dishes. Do not trust the guess. "
-        "Look at the image yourself and name the main dish as it really is. "
-    ) if readable_hint else ""
+def _plate_prompt() -> str:
     return (
-        f"{primary_hint}"
         "You are a nutrition expert. First decide whether the photo shows any food or drink at all. "
         "If it does not (a person, a screen, a room, an object), set is_food to false and return no items. "
         "Otherwise look at the image carefully and identify "
@@ -44,7 +27,6 @@ def _plate_prompt(primary_food: str | None) -> str:
         "{\n"
         '  "is_food": true or false,\n'
         '  "primary_food": "specific name of the main dish, e.g. chicken biryani",\n'
-        '  "hint_correct": true if the classifier guess names the same dish as primary_food, otherwise false,\n'
         '  "items": [\n'
         "    {\n"
         '      "food": "exact food name",\n'
@@ -64,17 +46,10 @@ def _plate_prompt(primary_food: str | None) -> str:
     )
 
 
-async def detect_all_foods(image_bytes: bytes, primary_food: str = None,
-                           model: str = FULL_MODEL, detail: str = "auto") -> tuple[dict | None, list[str]]:
+async def detect_all_foods(image_bytes: bytes, model: str = VISION_MODEL) -> tuple[dict | None, list[str]]:
     """
-    Detects ALL food items in the photo with a vision model, then runs the
-    output guardrail on the reply.
-
-    Args:
-        image_bytes : cleaned JPEG bytes
-        primary_food: EfficientNet's guess, passed as a hint to check
-        model       : gpt-4o for hard photos, gpt-4o-mini for confident ones
-        detail      : OpenAI image detail; "low" sends a small image and costs far less
+    Finds every food in the photo with the OpenAI API, then runs the output
+    guardrail on the reply.
 
     Returns (plate, flags). plate is None when the call failed or nothing
     usable came back; flags list the guardrail rules that fired.
@@ -86,12 +61,11 @@ async def detect_all_foods(image_bytes: bytes, primary_food: str = None,
         "messages": [{
             "role": "user",
             "content": [
-                {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{image_b64}", "detail": detail}},
-                {"type": "text", "text": _plate_prompt(primary_food)},
+                {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{image_b64}", "detail": "high"}},
+                {"type": "text", "text": _plate_prompt()},
             ],
         }],
-        "max_tokens"     : 700,
-        "temperature"    : 0.3,
+        "max_completion_tokens": 700,
         "response_format": {"type": "json_object"},
     }
     body = await chat_completion(payload, feature="scan", timeout=20.0)
@@ -116,11 +90,11 @@ async def estimate_named_food(image_bytes: bytes, food_name: str, grams: float |
     image_b64 = base64.b64encode(image_bytes).decode("utf-8")
 
     payload = {
-        "model": GPT_MODEL,
+        "model": VISION_MODEL,
         "messages": [{
             "role": "user",
             "content": [
-                {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{image_b64}"}},
+                {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{image_b64}", "detail": "high"}},
                 {"type": "text", "text": (
                     f"The user says this photo shows: {json.dumps(food_name)}. First decide whether that "
                     "name is a real food or drink; random letters or non-foods are not. If it is a food, "
@@ -134,8 +108,7 @@ async def estimate_named_food(image_bytes: bytes, food_name: str, grams: float |
                 )},
             ],
         }],
-        "max_tokens" : 150,
-        "temperature": 0.2,
+        "max_completion_tokens": 150,
     }
     try:
         data = parse_json_reply(await chat_completion(payload, feature="estimate_named", timeout=20.0))
