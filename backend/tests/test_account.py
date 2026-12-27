@@ -47,6 +47,7 @@ def world(monkeypatch):
     with mock_aws():
         s3 = boto3.client("s3", region_name="us-east-1")
         s3.create_bucket(Bucket=BUCKET)
+        s3.put_bucket_versioning(Bucket=BUCKET, VersioningConfiguration={"Status": "Enabled"})
         monkeypatch.setattr(s3_service, "s3_client", s3)
         labels = boto3.resource("dynamodb", region_name="us-east-1").create_table(
             TableName="food-labels", BillingMode="PAY_PER_REQUEST",
@@ -69,7 +70,7 @@ def world(monkeypatch):
 
         class World:
             store = firestore
-            photos = staticmethod(lambda: {o["Key"] for o in s3.list_objects_v2(Bucket=BUCKET).get("Contents", [])})
+            photos = staticmethod(lambda: {v["Key"] for v in s3.list_object_versions(Bucket=BUCKET).get("Versions", [])})
             label_ids = staticmethod(lambda: {i["image_id"] for i in labels.scan()["Items"]})
         World.keys = keys
         yield World

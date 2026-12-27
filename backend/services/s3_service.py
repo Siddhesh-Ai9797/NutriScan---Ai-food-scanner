@@ -105,11 +105,20 @@ def owned_photo_keys(uid: str) -> list[str]:
 
 
 def delete_photo_keys(keys: list[str]) -> None:
-    """Deletes photos. Raises if S3 refuses any of them."""
-    for start in range(0, len(keys), 1000):
-        batch = keys[start:start + 1000]
+    """
+    Deletes photos for good. The bucket keeps old versions of its files, so every
+    version is removed too. Raises if S3 refuses any of them.
+    """
+    targets = []
+    for key in keys:
+        pages = s3_client.get_paginator("list_object_versions").paginate(Bucket=S3_BUCKET, Prefix=key)
+        for page in pages:
+            for version in page.get("Versions", []) + page.get("DeleteMarkers", []):
+                if version["Key"] == key:
+                    targets.append({"Key": key, "VersionId": version["VersionId"]})
+    for start in range(0, len(targets), 1000):
         result = s3_client.delete_objects(
-            Bucket=S3_BUCKET, Delete={"Objects": [{"Key": key} for key in batch], "Quiet": True},
+            Bucket=S3_BUCKET, Delete={"Objects": targets[start:start + 1000], "Quiet": True},
         )
         if result.get("Errors"):
             raise RuntimeError(f"S3 could not delete {len(result['Errors'])} photos: {result['Errors'][0].get('Code')}")

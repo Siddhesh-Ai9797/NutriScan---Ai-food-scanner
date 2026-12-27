@@ -4,7 +4,7 @@ Everything new is off or harmless until you set it up here. Do the parts in orde
 
 ## 1. Before merging
 
-1. **AWS.** The server's AWS user needs `s3:DeleteObject` and `s3:ListBucket` on the photo bucket, and `dynamodb:Scan` and `dynamodb:DeleteItem` on the `food-labels` table. Without them, deleting a meal with a photo or an account shows an error.
+1. **AWS.** Nothing to do. The server's AWS user already has the rights it needs, checked on December 27, 2026. If you ever narrow them, keep listing and deleting photo versions in S3 and scanning and deleting in `food-labels`.
 2. **Firebase, Firestore, Indexes.** Create a composite index on `meals`: `userId` ascending, `createdAt` descending. The app works without it, but reads more data.
 3. **Firebase, Firestore, Rules.** Paste `firestore.rules` and publish. Confirm the email of your admin account first, because the rules now ask for a confirmed email.
 4. **Vercel.** Set `NEXT_PUBLIC_SUPPORT_EMAIL`. Google Play needs a contact address.
@@ -20,7 +20,7 @@ Everything new is off or harmless until you set it up here. Do the parts in orde
 
 Leave `BILLING` unset until all of this is done and tested.
 
-1. Create a DynamoDB table called `nutriscan-users` with the string partition key `pk`, on-demand billing, and TTL on the attribute `ttl`. The server's AWS user needs `dynamodb:GetItem`, `PutItem`, `UpdateItem` and `DeleteItem` on it.
+1. The DynamoDB table `nutriscan-users` already exists: string partition key `pk`, on-demand billing, TTL on the attribute `ttl`.
 2. **Stripe, for the website.** Create a product with a monthly price. Switch on the customer portal with cancelling allowed. Add a webhook to `https://<railway address>/billing/stripe-webhook` for `checkout.session.completed` and `customer.subscription.created`, `.updated` and `.deleted`.
 3. **Google Play, for Android.** Create a subscription with one monthly base plan. Create a Google Cloud service account and give it access to orders and subscriptions in Play Console.
 4. Set these on Railway:
