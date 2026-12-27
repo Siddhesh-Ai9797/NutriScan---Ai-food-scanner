@@ -19,7 +19,7 @@ The AWS table, the photo bucket, the Firebase project id and the GitHub reposito
 1. **AWS.** Nothing to do. The server's AWS user already has the rights it needs, checked on December 27, 2026. If you ever narrow them, keep listing and deleting photo versions in S3 and scanning and deleting in `food-labels`.
 2. **Firebase, Firestore, Indexes.** Create a composite index on `meals`: `userId` ascending, `createdAt` descending. The app works without it, but reads more data.
 3. **Firebase, Firestore, Rules.** Paste `firestore.rules` and publish. Confirm the email of your admin account first, because the rules now ask for a confirmed email.
-4. **Vercel.** Set `NEXT_PUBLIC_SUPPORT_EMAIL`. Google Play needs a contact address.
+4. **Support email.** `support.platewink@gmail.com` is the default in the code. Use the same address as the contact on Google Play. `NEXT_PUBLIC_SUPPORT_EMAIL` on Vercel overrides it.
 5. Have a lawyer read `/privacy` and `/terms`.
 
 ## 2. After merging
