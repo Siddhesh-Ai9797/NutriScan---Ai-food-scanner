@@ -35,10 +35,12 @@ export function CoachChat({ userName }: { userName: string }) {
   ])
   const [input, setInput]     = useState("")
   const [loading, setLoading] = useState(false)
-  const bottomRef             = useRef<HTMLDivElement>(null)
+  const listRef               = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" })
+    // Scroll only the chat box. scrollIntoView would also move the whole page.
+    const list = listRef.current
+    list?.scrollTo({ top: list.scrollHeight, behavior: "smooth" })
   }, [messages])
 
   async function send(text: string) {
@@ -84,7 +86,7 @@ export function CoachChat({ userName }: { userName: string }) {
       </div>
 
       {/* Messages */}
-      <div className="flex flex-col gap-3 overflow-y-auto px-4 py-4" style={{ maxHeight: 320 }}>
+      <div ref={listRef} className="flex flex-col gap-3 overflow-y-auto px-4 py-4" style={{ maxHeight: 320 }}>
         {messages.map((msg, i) => (
           <div
             key={i}
@@ -119,7 +121,6 @@ export function CoachChat({ userName }: { userName: string }) {
             </div>
           </div>
         )}
-        <div ref={bottomRef} />
       </div>
 
       {/* Quick questions */}
