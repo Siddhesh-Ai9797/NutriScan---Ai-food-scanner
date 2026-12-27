@@ -190,6 +190,7 @@ function AppShell({
 
   function changeTab(next: Tab) {
     setTab(next)
+    window.scrollTo(0, 0)
     if (next === "scan" && scanState === "done") reset()
   }
 

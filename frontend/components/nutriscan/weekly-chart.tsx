@@ -37,7 +37,7 @@ export function WeeklyChart() {
           const isToday  = i === weeklyData.length - 1
 
           return (
-            <div key={day.date} className="flex flex-1 flex-col items-center gap-1.5">
+            <div key={day.date} className="flex h-full flex-1 flex-col items-center gap-1.5">
               {/* Calorie label */}
               {day.calories > 0 && (
                 <span className="text-[9px] text-muted-foreground tabular-nums">
