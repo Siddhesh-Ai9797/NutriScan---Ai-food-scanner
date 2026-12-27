@@ -24,7 +24,6 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   colorScheme: 'light dark',
-  themeColor: DAY_COLORS.morning,
 }
 
 export default function RootLayout({
@@ -39,6 +38,8 @@ export default function RootLayout({
       className={`${body.variable} ${heading.variable}`}
     >
       <head>
+        {/* Written by hand, because Next.js puts back its own copy on every page change. */}
+        <meta name="theme-color" content={DAY_COLORS.morning} suppressHydrationWarning />
         <script dangerouslySetInnerHTML={{ __html: DAY_PART_SCRIPT }} />
       </head>
       <body className="font-sans antialiased bg-background">
