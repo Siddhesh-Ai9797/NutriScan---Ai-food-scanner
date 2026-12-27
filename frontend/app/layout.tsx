@@ -1,6 +1,6 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
-import { Bodoni_Moda, DM_Sans, Gloock, Young_Serif } from 'next/font/google'
+import { Bodoni_Moda, DM_Sans } from 'next/font/google'
 import './globals.css'
 import { AuthProvider } from '@/lib/auth'
 import { StoreProvider } from '@/lib/store'
@@ -10,10 +10,7 @@ import { DAY_COLORS, DAY_PART_SCRIPT } from "@/lib/day-part"
 import { DayTheme } from "@/lib/use-day-part"
 
 const body = DM_Sans({ variable: '--font-body', subsets: ['latin'] })
-// One heading font for each time of day. Only the one in use is downloaded.
-const morning = Gloock({ variable: '--font-morning', weight: '400', subsets: ['latin'], preload: false })
-const afternoon = Young_Serif({ variable: '--font-afternoon', weight: '400', subsets: ['latin'], preload: false })
-const evening = Bodoni_Moda({ variable: '--font-evening', weight: '500', style: 'italic', subsets: ['latin'], preload: false })
+const heading = Bodoni_Moda({ variable: '--font-heading', weight: '500', style: 'italic', subsets: ['latin'] })
 
 export const metadata: Metadata = {
   title: `${APP_NAME} | AI Food Nutrition Scanner`,
@@ -39,7 +36,7 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${body.variable} ${morning.variable} ${afternoon.variable} ${evening.variable}`}
+      className={`${body.variable} ${heading.variable}`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: DAY_PART_SCRIPT }} />

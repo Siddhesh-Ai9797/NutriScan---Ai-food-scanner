@@ -1,7 +1,6 @@
 "use client"
 
 import { useStore } from "@/lib/store"
-import { cn } from "@/lib/utils"
 import { useDayPart } from "@/lib/use-day-part"
 import { FoodScene, Glow } from "./food-scene"
 
@@ -40,11 +39,7 @@ export function ScanHero({
       <Glow />
       <FoodScene className="relative min-h-52 flex-1 sm:mt-6" />
       <div className="relative -mt-6 px-6 pb-2 sm:px-0">
-        <h1 className={cn(
-          "font-display text-balance break-words",
-          // "Good afternoon" is the longest greeting and its font is the widest.
-          part === "afternoon" ? "text-[clamp(2.25rem,12vw,3rem)]" : "text-[clamp(2.5rem,13.5vw,3.5rem)]",
-        )}>
+        <h1 className="font-display text-[clamp(2.5rem,13.5vw,3.5rem)] text-balance break-words">
           Good {part}, {name}
         </h1>
         <dl className="mt-5 flex justify-between gap-3">

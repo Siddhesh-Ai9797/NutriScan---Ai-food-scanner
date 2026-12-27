@@ -67,7 +67,6 @@
   --success: #3f5f12;
   --glow: #fff9e0;
   --radius: 0.75rem;
-  --font-display: var(--font-morning);
 }
 
 :root[data-day='afternoon'] {
@@ -96,7 +95,6 @@
   --water: #1d566e;
   --success: #38530f;
   --glow: #ffe3b3;
-  --font-display: var(--font-afternoon);
 }
 
 :root[data-day='evening'] {
@@ -125,7 +123,6 @@
   --water: #8fd0e8;
   --success: #b9d68a;
   --glow: #97203f;
-  --font-display: var(--font-evening);
 }
 
 @layer base {
@@ -140,16 +137,13 @@
   }
 }
 
-/* Large headings and numbers use the font of the time of day. */
+/* All large headings use one font, Bodoni Moda italic. */
 @utility font-display {
-  font-family: var(--font-display), Georgia, serif;
-  font-weight: 400;
+  font-family: var(--font-heading), Didot, Georgia, serif;
+  font-style: italic;
+  font-weight: 500;
   letter-spacing: -0.015em;
   line-height: 1.05;
-  :root[data-day='evening'] & {
-    font-style: italic;
-    font-weight: 500;
-  }
 }
 
 @utility field {
