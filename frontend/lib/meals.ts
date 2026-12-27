@@ -1,9 +1,10 @@
 import {
   collection, query, where,
-  getDocs, serverTimestamp, limit,
+  getDocs, serverTimestamp, orderBy,
   doc, setDoc, getDoc, updateDoc, deleteDoc,
-  type Timestamp,
+  type QueryDocumentSnapshot, type Timestamp,
 } from "firebase/firestore"
+import { apiErrorMessage, apiFetch } from "./api"
 import { db } from "./firebase"
 import type { MealCategory } from "./nutriscan-data"
 import type { UserProfile } from "./store"
@@ -53,56 +54,40 @@ export async function updateMeal(id: string, data: MealCorrection): Promise<void
   await updateDoc(doc(db, "meals", id), data)
 }
 
-// ── Delete a meal the user logged by mistake ──────────────────────────────
+// ── Delete a meal, its photo and its food label ───────────────────────────
 export async function deleteMeal(id: string): Promise<void> {
-  await deleteDoc(doc(db, "meals", id))
+  const ref  = doc(db, "meals", id)
+  const url  = (await getDoc(ref)).data()?.imageUrl as string | null | undefined
+  if (url) {
+    const response = await apiFetch("/photos/delete", {
+      method : "POST",
+      headers: { "Content-Type": "application/json" },
+      body   : JSON.stringify({ image_url: url }),
+    })
+    // 404 means the photo is already gone, which is fine.
+    if (!response.ok && response.status !== 404) throw new Error(await apiErrorMessage(response))
+  }
+  await deleteDoc(ref)
 }
 
-// ── Fetch today's meals ───────────────────────────────────────────────────
-export async function fetchTodayMeals(userId: string): Promise<MealRecord[]> {
-  const q = query(
-    collection(db, "meals"),
-    where("userId", "==", userId),
-    limit(500)
-  )
-  const snapshot = await getDocs(q)
-  const today    = new Date()
-  today.setHours(0, 0, 0, 0)
-
-  return snapshot.docs
-    .map((doc) => ({ id: doc.id, ...doc.data() } as MealRecord))
-    .filter((m) => m.createdAt?.toDate() >= today)
-    .sort((a, b) => b.createdAt.toDate().getTime() - a.createdAt.toDate().getTime())
-}
-
-// ── Fetch last 7 days meals (for weekly chart) ────────────────────────────
-export async function fetchWeeklyMeals(userId: string): Promise<MealRecord[]> {
-  const q = query(
-    collection(db, "meals"),
-    where("userId", "==", userId),
-    limit(500)
-  )
-  const snapshot = await getDocs(q)
-  const weekAgo  = new Date()
-  weekAgo.setDate(weekAgo.getDate() - 7)
-
-  return snapshot.docs
-    .map((doc) => ({ id: doc.id, ...doc.data() } as MealRecord))
-    .filter((m) => m.createdAt?.toDate() >= weekAgo)
-    .sort((a, b) => a.createdAt.toDate().getTime() - b.createdAt.toDate().getTime())
-}
-
-// ── Fetch all meals for a user (history) ─────────────────────────────────
-export async function fetchAllMeals(userId: string): Promise<MealRecord[]> {
-  const q = query(
-    collection(db, "meals"),
-    where("userId", "==", userId),
-    limit(50)
-  )
-  const snapshot = await getDocs(q)
-  return snapshot.docs
-    .map((doc) => ({ id: doc.id, ...doc.data() } as MealRecord))
-    .sort((a, b) => b.createdAt.toDate().getTime() - a.createdAt.toDate().getTime())
+// ── Fetch every meal logged since a date, newest first ────────────────────
+export async function fetchMealsSince(userId: string, since: Date): Promise<MealRecord[]> {
+  const mine = where("userId", "==", userId)
+  let docs: QueryDocumentSnapshot[]
+  try {
+    // Needs the userId + createdAt index from firestore.indexes.json
+    docs = (await getDocs(query(
+      collection(db, "meals"), mine, where("createdAt", ">=", since), orderBy("createdAt", "desc"),
+    ))).docs
+  } catch (err) {
+    if ((err as { code?: string }).code !== "failed-precondition") throw err
+    // The index does not exist yet: read all of the user's meals and filter here.
+    docs = (await getDocs(query(collection(db, "meals"), mine))).docs
+  }
+  return docs
+    .map((d) => ({ id: d.id, ...d.data() } as MealRecord))
+    .filter((m) => m.createdAt?.toDate() >= since)
+    .sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis())
 }
 
 // ── Save user profile ─────────────────────────────────────────────────────

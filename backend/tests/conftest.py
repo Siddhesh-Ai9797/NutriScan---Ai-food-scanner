@@ -7,6 +7,7 @@ never call Google, OpenAI, S3 or DynamoDB.
 """
 import os
 import sys
+import time
 import types
 from unittest.mock import MagicMock
 
@@ -21,6 +22,8 @@ os.environ.setdefault("AWS_SECRET_ACCESS_KEY", "test")
 os.environ["ADMIN_EMAIL"] = "admin@example.com"
 os.environ["FOOD_GATE"] = "off"
 os.environ.pop("METRICS_TABLE", None)
+for name in ("BILLING", "REQUIRE_VERIFIED_EMAIL", "SENTRY_DSN"):
+    os.environ.pop(name, None)
 
 fake_model_service = types.ModuleType("services.model_service")
 fake_model_service.classifier = MagicMock()
@@ -36,9 +39,12 @@ USER_TOKEN = "user-token"
 ADMIN_TOKEN = "admin-token"
 
 
+sign_in_age = {"seconds": 5}
+
+
 async def _fake_verify_token(token: str) -> dict:
     if token == USER_TOKEN:
-        return {"sub": "user-1", "email": "user@example.com"}
+        return {"sub": "user-1", "email": "user@example.com", "auth_time": time.time() - sign_in_age["seconds"]}
     if token == ADMIN_TOKEN:
         return {"sub": "admin-1", "email": "admin@example.com"}
     raise ValueError("bad token")
@@ -47,6 +53,7 @@ async def _fake_verify_token(token: str) -> dict:
 @pytest.fixture(autouse=True)
 def _patch_auth(monkeypatch):
     monkeypatch.setattr(auth_service, "verify_token", _fake_verify_token)
+    sign_in_age["seconds"] = 5
     auth_service._calls.clear()
     photo_cache.clear()
     name_cache.clear()

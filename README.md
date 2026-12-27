@@ -45,7 +45,7 @@ flowchart LR
 4. **Route.** A confident guess goes to gpt-4o-mini with a small image, which costs a small fraction of a full GPT-4o call. An unsure guess, or one the cheap model disagrees with, goes to GPT-4o, which finds every item on the plate and overrules the classifier when it is wrong.
 5. **Guard the output.** Every nutrition reply is checked before the user sees it. Negative numbers, foods denser than pure fat, calories lower than their own macros, and plates over 6000 kcal are fixed or rejected, and totals are rebuilt from the items.
 6. **Monitor.** Every scan records its route, the time spent in each step, tokens used, dollar cost, cache hits and guardrail hits. These show on the admin page and in the server logs, and are saved to DynamoDB when `METRICS_TABLE` is set.
-7. **Learn.** A food label is saved only after 3 users agree on it. Once 50 labels collect, an Airflow pipeline retrains the model on the new foods, such as biryani, without forgetting the old ones.
+7. **Learn.** A food name is used for training only after 3 different users have confirmed it. Once 50 labels collect, an Airflow pipeline retrains the model on the new foods, such as biryani, without forgetting the old ones.
 8. **Release safely.** A new model ships only if it passes accuracy checks on both new and old foods. The old model is backed up to S3 and the live app updates automatically.
 
 ### Settings
@@ -60,6 +60,9 @@ flowchart LR
 | `FOOD_GATE_THRESHOLD` | `0.30` | How sure CLIP must be that a photo is food. Kept low so real meals are never blocked |
 | `CACHE` | `on` | Photo and food name caches |
 | `PHOTO_CACHE_TTL_HOURS` | `24` | How long a photo answer is kept |
+| `REQUIRE_VERIFIED_EMAIL` | `off` | AI features need a confirmed email address |
+| `BILLING` | `off` | Free and paid plans. See [docs/LAUNCH.md](docs/LAUNCH.md) |
+| `SENTRY_DSN` | not set | Crash alerts |
 | `METRICS_TABLE` | not set | DynamoDB table for monitoring records, kept for 400 days |
 
 ## Tech stack
@@ -72,6 +75,7 @@ flowchart LR
 | MLOps | Airflow, MLflow, AWS S3, AWS Lambda, DynamoDB |
 | Reliability | CLIP food check, output validation, caching, model routing, cost and latency monitoring |
 | Auth | Firebase, verified on the server for every request |
+| Payments | Stripe on the web, Google Play Billing on Android |
 
 ## Project structure
 
@@ -80,6 +84,9 @@ backend/     FastAPI app, routers, services and tests
 frontend/    Next.js app
 model/       Training scripts for the base model
 pipeline/    Airflow DAG, retraining, evaluation, deployment, Lambda alert
+android/     Android app that opens the website, with Google Play Billing
+docs/        Launch guide and store listing
+store/       Google Play images
 ```
 
 ## Running locally
@@ -112,11 +119,12 @@ pip install -r requirements-test.txt
 python -m pytest -q
 ```
 
-The tests stub the model, Firebase, OpenAI and AWS, so they run in seconds without any keys. They cover sign in checks, rate limits, admin access, portion scaling, the router, both caches, every guardrail rule, cost tracking, and the logic that decides when GPT-4o overrules the model. GitHub Actions runs them on every push, along with the frontend build and the Docker build.
+The tests stub the model, Firebase, OpenAI and AWS, so they run in seconds without any keys. They cover sign in checks, rate limits, admin access, portion scaling, the router, both caches, every guardrail rule, cost tracking, plans and payments, account deletion, the 3 user training rule, and the logic that decides when GPT-4o overrules the model. GitHub Actions runs them on every push, along with the frontend build and the Docker build.
 
 ## Security
 
 * Every API route requires a Firebase sign in, and paid routes have per user limits.
+* Users can delete their account and all of their data from the app or the website.
 * The S3 bucket is private. Photos are shown through short lived signed links.
 * User supplied food names are cleaned before they are stored or used for training.
 * Monitoring records hold no user ids, photos or food names, only counts, timings and costs.

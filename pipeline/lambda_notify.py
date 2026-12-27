@@ -21,19 +21,12 @@ import smtplib
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from collections import defaultdict
+from label_rules import scan_all, training_labels
 
 
 def get_labeled_data(table):
     """Scans DynamoDB and returns confirmed labeled image counts."""
-    response = table.scan()
-    items    = response.get("Items", [])
-
-    # Handle pagination
-    while "LastEvaluatedKey" in response:
-        response = table.scan(ExclusiveStartKey=response["LastEvaluatedKey"])
-        items.extend(response.get("Items", []))
-
-    confirmed    = [item for item in items if item.get("confirmed") is True]
+    confirmed    = training_labels(scan_all(table))
     food_counts  = defaultdict(int)
 
     for item in confirmed:

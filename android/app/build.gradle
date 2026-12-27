@@ -1,0 +1,53 @@
+plugins {
+    id "com.android.application"
+}
+
+// The website the app opens. No https:// and no slash.
+def siteHost = "nutri-scan-ai-food-scanner.vercel.app"
+
+android {
+    namespace = "com.siddheshpatil.nutriscan"
+    compileSdk = 36
+
+    defaultConfig {
+        // This id is permanent once the first version is uploaded to Google Play.
+        applicationId = "com.siddheshpatil.nutriscan"
+        minSdk = 24
+        targetSdk = 36
+        // Google Play needs a higher number for every upload.
+        versionCode = (System.getenv("VERSION_CODE") ?: "1").toInteger()
+        versionName = "1.0.${versionCode}"
+        manifestPlaceholders = [siteHost: siteHost]
+        resValue "string", "asset_statements",
+            "[{\\\"relation\\\": [\\\"delegate_permission/common.handle_all_urls\\\"], \\\"target\\\": {\\\"namespace\\\": \\\"web\\\", \\\"site\\\": \\\"https://${siteHost}\\\"}}]"
+    }
+
+    signingConfigs {
+        // The upload key is read from the environment and never stored in the project.
+        if (System.getenv("UPLOAD_KEYSTORE")) {
+            upload {
+                storeFile = file(System.getenv("UPLOAD_KEYSTORE"))
+                storePassword = System.getenv("UPLOAD_KEYSTORE_PASSWORD")
+                keyAlias = "upload"
+                keyPassword = System.getenv("UPLOAD_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled = false
+            signingConfig = signingConfigs.findByName("upload")
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation "com.google.androidbrowserhelper:androidbrowserhelper:2.7.2"
+    implementation "com.google.androidbrowserhelper:billing:1.2.0"
+}

@@ -4,6 +4,7 @@ import { Geist, Geist_Mono } from 'next/font/google'
 import './globals.css'
 import { AuthProvider } from '@/lib/auth'
 import { StoreProvider } from '@/lib/store'
+import { AppStartup } from '@/components/nutriscan/app-startup'
 
 const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] })
 const geistMono = Geist_Mono({
@@ -12,25 +13,11 @@ const geistMono = Geist_Mono({
 })
 
 export const metadata: Metadata = {
-  title: 'NutriScan — AI Food Nutrition Scanner',
+  title: 'NutriScan | AI Food Nutrition Scanner',
   description:
     'Scan any meal to instantly estimate calories and macros, track your daily intake, and log meals.',
-  generator: 'v0.app',
   icons: {
-    icon: [
-      {
-        url: '/icon-light-32x32.png',
-        media: '(prefers-color-scheme: light)',
-      },
-      {
-        url: '/icon-dark-32x32.png',
-        media: '(prefers-color-scheme: dark)',
-      },
-      {
-        url: '/icon.svg',
-        type: 'image/svg+xml',
-      },
-    ],
+    icon: '/icon-192.png',
     apple: '/apple-icon.png',
   },
 }
@@ -38,7 +25,6 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   colorScheme: 'light',
   themeColor: '#ffffff',
-  maximumScale: 1,
 }
 
 export default function RootLayout({
@@ -52,6 +38,7 @@ export default function RootLayout({
       className={`light ${geistSans.variable} ${geistMono.variable}`}
     >
       <body className="font-sans antialiased bg-background">
+        <AppStartup />
         <AuthProvider>
           <StoreProvider>
             {children}

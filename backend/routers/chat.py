@@ -1,5 +1,6 @@
 from fastapi import APIRouter, HTTPException, Depends
 from services.auth_service import rate_limit
+from services.billing_service import require_pro
 from pydantic import BaseModel
 from typing import List, Optional, Literal
 from pydantic import Field
@@ -77,7 +78,7 @@ DAILY SUMMARY:
 """.strip()
 
 
-@router.post("/chat", response_model=ChatResponse, dependencies=[Depends(rate_limit("chat", 60))])
+@router.post("/chat", response_model=ChatResponse, dependencies=[Depends(rate_limit("chat", 60)), Depends(require_pro)])
 async def chat(request: ChatRequest):
     openai_api_key = os.getenv("OPENAI_API_KEY")
     if not openai_api_key:
@@ -141,6 +142,11 @@ YOUR BEHAVIOR RULES:
     100 kcal for today. Suggest only water, black coffee or tea, or a vegetable side under 100 kcal,
     or a plan for tomorrow's first meal. Reassure them that one day over is normal. Never suggest
     skipping meals, fasting, or exercising to "burn it off".
+
+19. You are not a doctor. If the user mentions a medical condition, medicine, pregnancy or an allergy, tell
+    them to check with a doctor or dietitian, and do not give treatment advice. If they mention making
+    themselves sick, not eating, or feeling out of control around food, do not give numbers or diet tips.
+    Respond with care and suggest they talk to a doctor or someone they trust.
 
 TONE:
 - Friendly but professional

@@ -17,6 +17,7 @@ import json
 import requests
 from datetime import datetime
 from dotenv import load_dotenv
+from label_rules import scan_all, training_labels
 
 load_dotenv(os.path.join(os.path.dirname(__file__), "../.env"))
 
@@ -55,7 +56,7 @@ def backup_current_model():
 
 def reset_training_labels():
     """
-    Marks all confirmed labels as 'used' after successful deployment.
+    Marks the labels that can be trained on as 'used' after successful deployment.
     So the counter resets and Lambda won't send daily emails anymore.
     """
     import boto3
@@ -65,18 +66,18 @@ def reset_training_labels():
     dynamodb   = boto3.resource("dynamodb", region_name=os.getenv("AWS_REGION", "us-east-1"))
     table      = dynamodb.Table(os.getenv("DYNAMODB_TABLE_NAME", "food-labels"))
 
-    response = table.scan()
-    items    = response.get("Items", [])
-
     count = 0
-    for item in items:
-        if item.get("confirmed") and not item.get("used_for_training"):
+    for item in training_labels(scan_all(table)):
+        try:
             table.update_item(
                 Key={"image_id": item["image_id"]},
                 UpdateExpression="SET used_for_training = :u",
+                ConditionExpression="attribute_exists(image_id)",
                 ExpressionAttributeValues={":u": True}
             )
             count += 1
+        except dynamodb.meta.client.exceptions.ConditionalCheckFailedException:
+            pass   # the user deleted this label in the meantime
 
     print(f"Reset {count} labels — marked as used for training")
 

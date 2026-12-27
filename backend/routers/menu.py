@@ -1,5 +1,6 @@
 from fastapi import APIRouter, UploadFile, File, Form, HTTPException, Depends
 from services.auth_service import rate_limit
+from services.billing_service import require_pro
 from services.image_service import normalize_image, ImageError, NOT_AN_IMAGE
 from pydantic import BaseModel
 from typing import List, Optional
@@ -55,7 +56,7 @@ class MenuScanResponse(BaseModel):
     remaining_calories: int
 
 
-@router.post("/scan-menu", response_model=MenuScanResponse, dependencies=[Depends(rate_limit("menu", 30))])
+@router.post("/scan-menu", response_model=MenuScanResponse, dependencies=[Depends(rate_limit("menu", 30)), Depends(require_pro)])
 async def scan_menu(
     file              : UploadFile = File(...),
     calories_consumed : int        = Form(0),

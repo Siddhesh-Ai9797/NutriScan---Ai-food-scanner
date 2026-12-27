@@ -18,7 +18,7 @@ const MEALS: { value: MealCategory; label: string }[] = [
 type Found = { name: string; calories: number; protein: number; carbs: number; fat: number; serving: string }
 
 export function ManualMealForm({ uid, onClose }: { uid: string; onClose: () => void }) {
-  const { logMeal, loadWeekly } = useStore()
+  const { logMeal, loadMeals } = useStore()
   const [name, setName]       = useState("")
   const [grams, setGrams]     = useState("250")
   const [meal, setMeal]       = useState<MealCategory>(getCurrentMeal())
@@ -85,7 +85,7 @@ export function ManualMealForm({ uid, onClose }: { uid: string; onClose: () => v
         imageUrl   : null,
       }, id)
       logMeal(result, meal, id)
-      loadWeekly(uid)
+      loadMeals(uid)
       onClose()
     } catch {
       setError("Couldn't save this meal. Please try again.")

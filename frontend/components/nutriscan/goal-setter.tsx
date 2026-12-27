@@ -110,6 +110,7 @@ export function GoalSetter({ uid }: { uid: string }) {
   async function handleSave() {
     if (saveErrors.length) return
     setLoading(true)
+    try {
     await updateProfile({
       fitnessGoal  : form.fitnessGoal,
       activityLevel: form.activityLevel,
@@ -121,9 +122,13 @@ export function GoalSetter({ uid }: { uid: string }) {
       heightCm     : form.heightCm ? Number(form.heightCm) : null,
       gender       : form.gender === "male" || form.gender === "female" ? form.gender : null,
     }, uid)
-    setLoading(false)
     setSaved(true)
     setTimeout(() => setSaved(false), 2000)
+    } catch {
+      // The notice at the top of the app says it was not saved.
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
@@ -304,6 +309,9 @@ export function GoalSetter({ uid }: { uid: string }) {
           : "Save goals"
         }
       </Button>
+      <p className="text-xs leading-relaxed text-muted-foreground">
+        Goals are estimates, not medical advice. Talk to a doctor or dietitian before a big change to how you eat.
+      </p>
     </div>
   )
 }

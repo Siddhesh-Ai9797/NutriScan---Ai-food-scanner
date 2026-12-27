@@ -4,6 +4,7 @@ import { useState, useRef } from "react"
 import { UtensilsCrossed, Loader2, Upload, CheckCircle, XCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useStore } from "@/lib/store"
+import { EstimateNote } from "./estimate-note"
 import { scanMenu, type MenuScanResult } from "@/lib/api"
 
 export function MenuScanner() {
@@ -44,7 +45,7 @@ export function MenuScanner() {
       </div>
 
       <p className="mb-4 text-sm text-muted-foreground">
-        Take a photo of any restaurant menu → get personalized dish recommendations based on your remaining {profile.dailyGoal - totalCalories} kcal today.
+        Take a photo of any restaurant menu → get personalized dish recommendations based on your remaining {Math.max(profile.dailyGoal - totalCalories, 0)} kcal today.
       </p>
 
       <input
@@ -134,6 +135,8 @@ export function MenuScanner() {
               </div>
             </div>
           )}
+
+          <EstimateNote />
 
           <Button
             variant="outline"

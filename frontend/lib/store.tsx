@@ -2,7 +2,9 @@
 
 import { createContext, useContext, useState, useCallback, useRef, type ReactNode } from "react"
 import type { ScanResult, MealCategory } from "./nutriscan-data"
-import { fetchTodayMeals, fetchWeeklyMeals, saveUserProfile, fetchUserProfile, saveWaterIntake, fetchWaterIntake } from "./meals"
+import { countStreak, daysAgo } from "./days"
+import { useAuth } from "./auth"
+import { fetchMealsSince, saveUserProfile, fetchUserProfile, saveWaterIntake, fetchWaterIntake } from "./meals"
 
 export type LoggedMeal = {
   id: string
@@ -38,6 +40,7 @@ type StoreState = {
   profile: UserProfile
   updateProfile: (p: Partial<UserProfile>, uid: string) => Promise<void>
   loadProfile: (uid: string) => Promise<void>
+  profileLoaded: boolean
 
   // Meals
   loggedMeals: LoggedMeal[]
@@ -48,7 +51,6 @@ type StoreState = {
 
   // Weekly chart data
   weeklyData: DayCalories[]
-  loadWeekly: (uid: string) => Promise<void>
 
   // Water
   waterMl: number
@@ -60,6 +62,10 @@ type StoreState = {
 
   // Streak
   streak: number
+
+  // Message shown at the top of the app when something was not saved
+  notice: string | null
+  setNotice: (message: string | null) => void
 
   // Derived
   totalCalories: number
@@ -92,8 +98,16 @@ function formatTime(date: Date): string {
 
 const StoreContext = createContext<StoreState | null>(null)
 
+// A new store for each user, so one person's meals and goals can never show
+// up for the next person who signs in on the same phone.
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [userId, setUserId] = useState<string | null>(null)
+  const { user } = useAuth()
+  return <UserStore key={user?.uid ?? "signed-out"}>{children}</UserStore>
+}
+
+function UserStore({ children }: { children: ReactNode }) {
+  const [profileLoaded, setProfileLoaded] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
   const [loggedMeals, setLoggedMeals] = useState<LoggedMeal[]>([])
   const [profile, setProfile] = useState<UserProfile>(DEFAULT_PROFILE)
   const [weeklyData, setWeeklyData] = useState<DayCalories[]>([])
@@ -111,8 +125,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     try {
       const p = await fetchUserProfile(uid)
       if (p) setProfile({ ...DEFAULT_PROFILE, ...p })
+      setProfileLoaded(true)
     } catch (err) {
       console.error("Failed to load profile:", err)
+      setNotice("We couldn't load your goals. Check your connection and reopen the app.")
     }
   }, [])
 
@@ -123,6 +139,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       await saveUserProfile(uid, newProfile)
     } catch (err) {
       console.error("Failed to save profile:", err)
+      setNotice("Your goals were not saved. Please try again.")
+      throw err
     }
   }, [profile])
 
@@ -140,12 +158,25 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       image: result.image,
     }
     setLoggedMeals((prev) => [newMeal, ...prev])
+    setStreak((prev) => Math.max(prev, 1))
   }, [])
 
+  // One read covers today's list, the weekly chart and the streak.
   const loadMeals = useCallback(async (uid: string) => {
     try {
-      const meals = await fetchTodayMeals(uid)
-      const mapped: LoggedMeal[] = meals.map((m) => ({
+      let days = 30
+      let meals = await fetchMealsSince(uid, daysAgo(days))
+      let count = countStreak(meals)
+      // A streak that fills the whole window may be longer, so look further back.
+      while (count >= days - 1 && days < 2000) {
+        days *= 3
+        meals = await fetchMealsSince(uid, daysAgo(days))
+        count = countStreak(meals)
+      }
+      setStreak(count)
+
+      const today = daysAgo(0)
+      setLoggedMeals(meals.filter((m) => m.createdAt.toDate() >= today).map((m) => ({
         id: m.id,
         name: m.name,
         calories: m.calories,
@@ -153,18 +184,25 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         carbs: m.carbs,
         fat: m.fat,
         meal: m.meal,
-        time: `Today, ${new Date(m.createdAt.toDate()).toLocaleTimeString([], {
-          hour: "2-digit",
-          minute: "2-digit",
-        })}`,
+        time: `Today, ${formatTime(m.createdAt.toDate())}`,
         image: m.imageUrl ?? "",
-      }))
-      setLoggedMeals(mapped)
+      })))
 
-      // Calculate streak from meal history
-      if (meals.length > 0) setStreak((prev) => Math.max(prev, 1))
+      const totals: Record<string, number> = {}
+      meals.forEach((m) => {
+        const key = m.createdAt.toDate().toDateString()
+        totals[key] = (totals[key] || 0) + m.calories
+      })
+      setWeeklyData(Array.from({ length: 7 }, (_, i) => {
+        const day = daysAgo(6 - i)
+        return {
+          date: day.toLocaleDateString("en-US", { weekday: "short" }),
+          calories: totals[day.toDateString()] || 0,
+        }
+      }))
     } catch (err) {
       console.error("Failed to load meals:", err)
+      setNotice("We couldn't load your meals. Check your connection and reopen the app.")
     }
   }, [])
 
@@ -189,34 +227,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setLoggedMeals((prev) => prev.filter((m) => m.id !== id))
   }, [])
 
-  // ── Weekly data ────────────────────────────────────────────────────────
-  const loadWeekly = useCallback(async (uid: string) => {
-    try {
-      const meals = await fetchWeeklyMeals(uid)
-      const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
-      const map: Record<string, number> = {}
-
-      meals.forEach((m) => {
-        const d = new Date(m.createdAt.toDate())
-        const day = days[d.getDay()]
-        map[day] = (map[day] || 0) + m.calories
-      })
-
-      // Build last 7 days in order
-      const today = new Date()
-      const week: DayCalories[] = Array.from({ length: 7 }, (_, i) => {
-        const d = new Date(today)
-        d.setDate(today.getDate() - (6 - i))
-        const key = days[d.getDay()]
-        return { date: key, calories: map[key] || 0 }
-      })
-
-      setWeeklyData(week)
-    } catch (err) {
-      console.error("Failed to load weekly data:", err)
-    }
-  }, [])
-
   // ── Water ──────────────────────────────────────────────────────────────
   const loadWater = useCallback(async (uid: string) => {
     try {
@@ -234,7 +244,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     waterAddsRef.current = [...waterAddsRef.current, ml]
     setWaterMl(waterRef.current)
     setWaterAdds(waterAddsRef.current)
-    if (uid) saveWaterIntake(uid, waterRef.current).catch((err) => console.error("Failed to save water:", err))
+    if (uid) saveWaterIntake(uid, waterRef.current).catch((err) => {
+      console.error("Failed to save water:", err)
+      setNotice("Your water was not saved. Please try again.")
+    })
   }, [])
 
   const undoWater = useCallback((uid?: string) => {
@@ -244,7 +257,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     waterAddsRef.current = waterAddsRef.current.slice(0, -1)
     setWaterMl(waterRef.current)
     setWaterAdds(waterAddsRef.current)
-    if (uid) saveWaterIntake(uid, waterRef.current).catch((err) => console.error("Failed to save water:", err))
+    if (uid) saveWaterIntake(uid, waterRef.current).catch((err) => {
+      console.error("Failed to save water:", err)
+      setNotice("Your water was not saved. Please try again.")
+    })
   }, [])
   const resetWater = useCallback(() => {
     waterRef.current = 0
@@ -272,13 +288,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       profile,
       updateProfile,
       loadProfile,
+      profileLoaded,
       loggedMeals,
       logMeal,
       updateLoggedMeal,
       removeMeal,
       loadMeals,
       weeklyData,
-      loadWeekly,
       waterMl,
       addWater,
       undoWater,
@@ -286,6 +302,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       resetWater,
       loadWater,
       streak,
+      notice,
+      setNotice,
       totalCalories,
       totalProtein,
       mealBreakdown,

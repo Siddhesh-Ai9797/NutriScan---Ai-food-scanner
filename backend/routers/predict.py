@@ -2,11 +2,12 @@ import os
 import re
 import time
 
-from fastapi import APIRouter, UploadFile, File, HTTPException, Depends
+from fastapi import APIRouter, UploadFile, File, HTTPException, Depends, Request
 from fastapi.concurrency import run_in_threadpool
 
 from services import metrics_service
-from services.auth_service import rate_limit
+from services.auth_service import rate_limit, require_user
+from services.billing_service import return_free_scan, scan_allowance
 from services.cache_service import CACHE_ON, photo_cache, photo_key
 from services.guardrail_service import food_gate, NotFoodPhoto, NOT_FOOD_MESSAGE
 from services.image_service import normalize_image, ImageError, NOT_AN_IMAGE
@@ -29,8 +30,8 @@ def _folder_name(name: str) -> str:
     return cleaned or "unknown"
 
 
-@router.post("/predict", dependencies=[Depends(rate_limit("predict", 60))])
-async def predict(file: UploadFile = File(...)):
+@router.post("/predict", dependencies=[Depends(rate_limit("predict", 60)), Depends(scan_allowance)])
+async def predict(request: Request, file: UploadFile = File(...), uid: str = Depends(require_user)):
     """
     Upload a food photo, get back every food on the plate plus total nutrition.
 
@@ -46,7 +47,12 @@ async def predict(file: UploadFile = File(...)):
     trace = metrics_service.start_trace("predict")
     status_code = 200
     try:
-        return await _predict(file, trace)
+        result = await _predict(file, trace, uid)
+        # A scan that found nothing does not use up a free scan.
+        free_scan = getattr(request.state, "free_scan", None)
+        if result["status"] == "unknown" and free_scan:
+            await run_in_threadpool(return_free_scan, free_scan)
+        return result
     except HTTPException as e:
         status_code = e.status_code
         raise
@@ -58,7 +64,7 @@ async def predict(file: UploadFile = File(...)):
         metrics_service.finish_trace(trace, status_code)
 
 
-async def _predict(file: UploadFile, trace):
+async def _predict(file: UploadFile, trace, uid: str):
     # ── Validate and normalise the photo ──────────────────────────────────
     # Anything Pillow can open is accepted (JPEG, PNG, WEBP, iPhone HEIC...)
     # and converted to a clean JPEG; other files get a clear 400 message.
@@ -88,7 +94,7 @@ async def _predict(file: UploadFile, trace):
         trace.route = "blocked"
         raise HTTPException(status_code=422, detail=NOT_FOOD_MESSAGE)
 
-    return _build_response(analysis, image_bytes, trace)
+    return await run_in_threadpool(_build_response, analysis, image_bytes, trace, uid)
 
 
 async def _analyse(image_bytes: bytes, trace) -> dict:
@@ -158,7 +164,7 @@ async def _analyse(image_bytes: bytes, trace) -> dict:
     }
 
 
-def _build_response(analysis: dict, image_bytes: bytes, trace) -> dict:
+def _build_response(analysis: dict, image_bytes: bytes, trace, uid: str) -> dict:
     food_label = analysis["food_label"]
     confidence = analysis["confidence"]
     is_ood     = analysis["is_ood"]
@@ -182,6 +188,7 @@ def _build_response(analysis: dict, image_bytes: bytes, trace) -> dict:
         image_url = upload_food_photo(
             image_bytes  = image_bytes,
             food_label   = _folder_name(display_name) if display_name else "unknown",
+            uid          = uid,
             content_type = "image/jpeg",
         )
     except Exception:
