@@ -5,7 +5,7 @@ import { Check, Loader2, X } from "lucide-react"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import {
-  buyPro, fetchBilling, inAndroidApp, managePlan, planOptions, restorePurchase, yearlySaving,
+  buyPro, fetchBilling, inAndroidApp, inIosApp, managePlan, planOptions, restorePurchase, yearlySaving,
   type BillingStatus, type PlanId, type PlanOption,
 } from "@/lib/billing"
 import { APP_NAME } from "@/lib/site"
@@ -52,7 +52,7 @@ export function PlanCard({ status, onUpgrade }: { status: BillingStatus | null; 
           <p className="text-lg font-semibold text-foreground">{APP_NAME} Pro</p>
           <p className="text-sm text-muted-foreground">{status.scans_used} of {status.scans_limit} scans used today</p>
           {until && <p className="text-sm text-muted-foreground">{status.renews ? `Renews on ${until}` : `Ends on ${until}`}</p>}
-          {status.provider === "stripe" && inAndroidApp() ? (
+          {status.provider === "stripe" && (inAndroidApp() || inIosApp()) ? (
             <p className="mt-3 text-sm text-muted-foreground">You bought this plan on our website. Sign in there to change it.</p>
           ) : status.provider ? (
             <Button

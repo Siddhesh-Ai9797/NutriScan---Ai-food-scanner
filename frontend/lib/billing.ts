@@ -48,6 +48,11 @@ export function inAndroidApp(): boolean {
   }
 }
 
+// The iPhone app adds this name to its browser details. See ios/Platewink/App.swift.
+export function inIosApp(): boolean {
+  return typeof navigator !== "undefined" && navigator.userAgent.includes("PlatewinkiOS")
+}
+
 async function playService(): Promise<DigitalGoodsService | null> {
   const getter = (window as unknown as { getDigitalGoodsService?: (m: string) => Promise<DigitalGoodsService> }).getDigitalGoodsService
   if (!getter) return null
@@ -69,6 +74,8 @@ export async function planOptions(status: BillingStatus): Promise<PlanOption[]> 
   const option = (id: PlanId, value: number, currency: string): PlanOption => (
     { id, value, currency, label: `${formatPrice(value, currency)} per ${id}` }
   )
+  // Apple does not allow a card checkout inside an iPhone app, and Apple payments are not built yet.
+  if (inIosApp()) return []
   if (inAndroidApp()) {
     const service = await playService()
     const products = status.play_products ?? {}
@@ -119,6 +126,7 @@ async function confirmPlayPurchase(purchaseToken: string): Promise<boolean> {
 
 // Returns true when the plan is active now. On the web it leaves for Stripe instead.
 export async function buyPro(status: BillingStatus, plan: PlanId): Promise<boolean> {
+  if (inIosApp()) throw new Error("Payments are not available in the iPhone app yet.")
   if (!inAndroidApp()) {
     await openStripe("/billing/checkout", { plan })
     return false
