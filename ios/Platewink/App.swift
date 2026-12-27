@@ -15,11 +15,10 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
 }
 
 /// Shows the live Platewink app full screen, so a change to the website reaches every phone without a new download.
-final class MainViewController: UIViewController, WKNavigationDelegate, WKUIDelegate {
+final class MainViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
     private let host = Bundle.main.object(forInfoDictionaryKey: "SiteHost") as! String
     private var webView: WKWebView!
     private let offline = UIStackView()
-    private var colorWatch: NSKeyValueObservation?
     private var loaded = false
 
     override var preferredStatusBarStyle: UIStatusBarStyle { darkPage ? .lightContent : .darkContent }
@@ -32,6 +31,9 @@ final class MainViewController: UIViewController, WKNavigationDelegate, WKUIDele
         let configuration = WKWebViewConfiguration()
         // The website looks for this name, so it never offers a card payment inside the iPhone app.
         configuration.applicationNameForUserAgent = "PlatewinkiOS/1.0"
+        configuration.userContentController.add(self, name: "pageColor")
+        configuration.userContentController.addUserScript(WKUserScript(
+            source: Self.sendPageColor, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = self
         webView.uiDelegate = self
@@ -41,17 +43,26 @@ final class MainViewController: UIViewController, WKNavigationDelegate, WKUIDele
         webView.allowsBackForwardNavigationGestures = true
         pin(webView)
 
-        // The page colour changes with the time of day. The top and bottom of the screen follow it.
-        colorWatch = webView.observe(\.underPageBackgroundColor, options: [.new]) { [weak self] webView, _ in
-            guard let self, let color = webView.underPageBackgroundColor, color.cgColor.alpha == 1 else { return }
-            var white: CGFloat = 1
-            color.getWhite(&white, alpha: nil)
-            self.view.backgroundColor = color
-            self.darkPage = white < 0.5
-        }
-
         buildOfflineScreen()
         load()
+    }
+
+    // The page colour changes with the time of day. The top and bottom of the screen follow it.
+    private static let sendPageColor = """
+        const send = () => {
+          const rgb = (getComputedStyle(document.body).backgroundColor.match(/[0-9.]+/g) || []).map(Number);
+          if (rgb.length === 3) webkit.messageHandlers.pageColor.postMessage(rgb);
+        };
+        send();
+        addEventListener('load', send);
+        new MutationObserver(send).observe(document.documentElement, { attributes: true, attributeFilter: ['data-day'] });
+        """
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard message.frameInfo.securityOrigin.host == host,
+              let rgb = message.body as? [Double], rgb.count == 3 else { return }
+        view.backgroundColor = UIColor(red: rgb[0] / 255, green: rgb[1] / 255, blue: rgb[2] / 255, alpha: 1)
+        darkPage = rgb.reduce(0, +) / 3 < 128
     }
 
     private func pin(_ child: UIView) {
