@@ -5,7 +5,7 @@ plugins {
 // appName, appId and siteHost are set in android/gradle.properties.
 
 android {
-    namespace = "com.siddheshpatil.nutriscan"
+    namespace = "com.siddheshpatil.platewink"
     compileSdk = 36
 
     defaultConfig {

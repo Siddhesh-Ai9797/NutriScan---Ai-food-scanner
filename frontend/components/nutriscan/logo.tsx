@@ -3,8 +3,8 @@ import { APP_NAME } from "@/lib/site"
 import { cn } from "@/lib/utils"
 
 export function Logo({ className }: { className?: string }) {
-  // The last capital letter starts the coloured part, as in Nutri + Scan.
-  const [, first, second] = APP_NAME.match(/^(.+?)([A-Z][^A-Z]*)$/) ?? [null, APP_NAME, ""]
+  // The second half is coloured: Plate + wink. Any other name stays in one colour.
+  const [, first, second] = APP_NAME.match(/^(Plate)(wink)$/) ?? [null, APP_NAME, ""]
   return (
     <div className={cn("flex items-center gap-2", className)}>
       <span className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">

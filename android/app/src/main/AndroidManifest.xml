@@ -14,7 +14,7 @@
             android:name="asset_statements"
             android:resource="@string/asset_statements" />
 
-        <!-- Opens the NutriScan website full screen in the user's browser engine. -->
+        <!-- Opens the Platewink website full screen in the user's browser engine. -->
         <activity
             android:name="com.google.androidbrowserhelper.trusted.LauncherActivity"
             android:exported="true"
@@ -52,7 +52,7 @@
 
         <!-- Lets the website ask Google Play about prices and purchases. -->
         <service
-            android:name="com.siddheshpatil.nutriscan.BillingDelegationService"
+            android:name="com.siddheshpatil.platewink.BillingDelegationService"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.support.customtabs.trusted.TRUSTED_WEB_ACTIVITY_SERVICE" />

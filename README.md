@@ -1,8 +1,8 @@
-# NutriScan AI
+# Platewink
 
 [![CI](https://github.com/Siddhesh-Ai9797/NutriScan---Ai-food-scanner/actions/workflows/ci.yml/badge.svg)](https://github.com/Siddhesh-Ai9797/NutriScan---Ai-food-scanner/actions/workflows/ci.yml)
 
-A food nutrition scanner that is live with real users. Take a photo of a meal and get every item on the plate with calories, protein, carbs and fat.
+Platewink, formerly NutriScan AI, is a food nutrition scanner that is live with real users. Take a photo of a meal and get every item on the plate with calories, protein, carbs and fat.
 
 **Live app:** https://nutri-scan-ai-food-scanner.vercel.app
 
@@ -48,7 +48,7 @@ Until December 2026 the live app also used an EfficientNet-B3 model, fine tuned 
 | `TEXT_MODEL` | `gpt-6-luna` | NutriCoach and typed food names |
 | `CACHE` | `on` | Photo and food name caches |
 | `PHOTO_CACHE_TTL_HOURS` | `24` | How long a photo answer is kept |
-| `APP_NAME` | `NutriScan` | Public name in messages. The website uses `NEXT_PUBLIC_APP_NAME` |
+| `APP_NAME` | `Platewink` | Public name in messages. The website uses `NEXT_PUBLIC_APP_NAME` |
 | `REQUIRE_VERIFIED_EMAIL` | `off` | AI features need a confirmed email address |
 | `BILLING` | `off` | Free and paid plans. See [docs/LAUNCH.md](docs/LAUNCH.md) |
 | `SENTRY_DSN` | not set | Crash alerts |

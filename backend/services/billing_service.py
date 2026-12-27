@@ -305,7 +305,7 @@ def apply_stripe_subscription(subscription_id: str) -> None:
     sub = _stripe().Subscription.retrieve(subscription_id)
     uid = (sub.get("metadata") or {}).get("uid")
     if not uid:
-        log.warning("Stripe subscription without a NutriScan user")
+        log.warning("Stripe subscription without a Platewink user")
         return
     active = sub["status"] in ("active", "trialing", "past_due")
     record = get_record(uid)
@@ -364,7 +364,7 @@ def _play_key(token: str) -> str:
 
 
 def claim_play_token(uid: str, token: str) -> None:
-    """A Google Play purchase can unlock one NutriScan account only."""
+    """A Google Play purchase can unlock one Platewink account only."""
     try:
         _table().put_item(
             Item={"pk": _play_key(token), "uid": uid},

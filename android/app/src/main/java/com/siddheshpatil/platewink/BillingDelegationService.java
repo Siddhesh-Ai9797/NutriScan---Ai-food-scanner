@@ -1,4 +1,4 @@
-package com.siddheshpatil.nutriscan;
+package com.siddheshpatil.platewink;
 
 import com.google.androidbrowserhelper.playbilling.digitalgoods.DigitalGoodsRequestHandler;
 import com.google.androidbrowserhelper.trusted.DelegationService;
