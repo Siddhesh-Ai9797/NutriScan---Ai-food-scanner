@@ -42,8 +42,8 @@ final class MainViewController: UIViewController, WKNavigationDelegate, WKUIDele
         pin(webView)
 
         // The page colour changes with the time of day. The top and bottom of the screen follow it.
-        colorWatch = webView.observe(\.themeColor, options: [.new]) { [weak self] webView, _ in
-            guard let self, let color = webView.themeColor else { return }
+        colorWatch = webView.observe(\.underPageBackgroundColor, options: [.new]) { [weak self] webView, _ in
+            guard let self, let color = webView.underPageBackgroundColor, color.cgColor.alpha == 1 else { return }
             var white: CGFloat = 1
             color.getWhite(&white, alpha: nil)
             self.view.backgroundColor = color

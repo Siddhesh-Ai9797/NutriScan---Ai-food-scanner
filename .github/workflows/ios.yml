@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - name: Make the Xcode project
@@ -27,7 +27,7 @@ jobs:
       - name: Open the app on a simulated iPhone
         working-directory: ios
         run: |
-          DEVICE=$(xcrun simctl list devices available -j | python3 -c "import json,sys;print([d['udid'] for r in json.load(sys.stdin)['devices'].values() for d in r if d['name'].startswith('iPhone')][-1])")
+          DEVICE=$(xcrun simctl list devices available -j | python3 -c "import json,sys;print([d['udid'] for r in json.load(sys.stdin)['devices'].values() for d in r if d['name'].startswith('iPhone 1')][-1])")
           xcodebuild -project Platewink.xcodeproj -scheme Platewink -configuration Debug \
             -destination "id=$DEVICE" -derivedDataPath build CODE_SIGNING_ALLOWED=NO build -quiet
           xcrun simctl bootstatus "$DEVICE" -b
