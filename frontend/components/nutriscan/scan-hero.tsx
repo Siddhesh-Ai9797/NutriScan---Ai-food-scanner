@@ -1,16 +1,11 @@
 "use client"
 
 import { useStore } from "@/lib/store"
+import { cn } from "@/lib/utils"
 import { useDayPart } from "@/lib/use-day-part"
 import { FoodScene, Glow } from "./food-scene"
 
 const link = "h-11 px-1 text-base font-medium underline-offset-4 hover:underline"
-
-function headline(part: ReturnType<typeof useDayPart>, name: string, hour: number) {
-  if (part === "morning") return `Good morning, ${name}`
-  if (part === "afternoon") return "What are you eating?"
-  return hour >= 22 || hour < 5 ? "A late bite?" : "What\u2019s for dinner?"
-}
 
 export function ScanHero({
   name, onCamera, onGallery, onMenu, onType, onDropFile,
@@ -45,8 +40,12 @@ export function ScanHero({
       <Glow />
       <FoodScene className="relative min-h-52 flex-1 sm:mt-6" />
       <div className="relative -mt-6 px-6 pb-2 sm:px-0">
-        <h1 className="font-display text-[clamp(2.5rem,13.5vw,3.5rem)] text-balance break-words sm:text-[3.5rem]">
-          {headline(part, name, new Date().getHours())}
+        <h1 className={cn(
+          "font-display text-balance break-words",
+          // "Good afternoon" is the longest greeting and its font is the widest.
+          part === "afternoon" ? "text-[clamp(2.25rem,12vw,3rem)]" : "text-[clamp(2.5rem,13.5vw,3.5rem)]",
+        )}>
+          Good {part}, {name}
         </h1>
         <dl className="mt-5 flex justify-between gap-3">
           {facts.map((fact) => (
