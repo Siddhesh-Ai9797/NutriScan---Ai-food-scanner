@@ -47,7 +47,12 @@ type StoreState = {
   logMeal: (result: ScanResult, meal: MealCategory, id?: string) => void
   updateLoggedMeal: (id: string, result: ScanResult) => void
   removeMeal: (id: string) => void
-  loadMeals: (uid: string) => Promise<void>
+  /** Returns today's meals, or null when they could not be loaded. */
+  loadMeals: (uid: string) => Promise<LoggedMeal[] | null>
+  /** Today's meals. Loads them first if the list is missing or from yesterday. */
+  mealsToday: (uid: string) => Promise<LoggedMeal[] | null>
+  /** Starts a new day if midnight has passed since the last load. */
+  refreshIfNewDay: (uid: string) => void
 
   // Weekly chart data
   weeklyData: DayCalories[]
@@ -119,6 +124,8 @@ function UserStore({ children }: { children: ReactNode }) {
   const waterAddsRef = useRef<number[]>([])
 
   const [streak, setStreak] = useState(0)
+  // The day that the lists on the screen belong to. Null until the meals are loaded.
+  const loadedDay = useRef<string | null>(null)
 
   // ── Profile ────────────────────────────────────────────────────────────
   const loadProfile = useCallback(async (uid: string) => {
@@ -162,7 +169,7 @@ function UserStore({ children }: { children: ReactNode }) {
   }, [])
 
   // One read covers today's list, the weekly chart and the streak.
-  const loadMeals = useCallback(async (uid: string) => {
+  const loadMeals = useCallback(async (uid: string): Promise<LoggedMeal[] | null> => {
     try {
       let days = 30
       let meals = await fetchMealsSince(uid, daysAgo(days))
@@ -176,7 +183,7 @@ function UserStore({ children }: { children: ReactNode }) {
       setStreak(count)
 
       const today = daysAgo(0)
-      setLoggedMeals(meals.filter((m) => m.createdAt.toDate() >= today).map((m) => ({
+      const todaysMeals = meals.filter((m) => m.createdAt.toDate() >= today).map((m): LoggedMeal => ({
         id: m.id,
         name: m.name,
         calories: m.calories,
@@ -186,7 +193,9 @@ function UserStore({ children }: { children: ReactNode }) {
         meal: m.meal,
         time: `Today, ${formatTime(m.createdAt.toDate())}`,
         image: m.imageUrl ?? "",
-      })))
+      }))
+      setLoggedMeals(todaysMeals)
+      loadedDay.current = today.toDateString()
 
       const totals: Record<string, number> = {}
       meals.forEach((m) => {
@@ -200,11 +209,17 @@ function UserStore({ children }: { children: ReactNode }) {
           calories: totals[day.toDateString()] || 0,
         }
       }))
+      return todaysMeals
     } catch (err) {
       console.error("Failed to load meals:", err)
       setNotice("We couldn't load your meals. Check your connection and reopen the app.")
+      return null
     }
   }, [])
+
+  const mealsToday = useCallback(async (uid: string) => (
+    loadedDay.current === new Date().toDateString() ? loggedMeals : loadMeals(uid)
+  ), [loggedMeals, loadMeals])
 
   const updateLoggedMeal = useCallback((id: string, result: ScanResult) => {
     setLoggedMeals((prev) =>
@@ -250,6 +265,12 @@ function UserStore({ children }: { children: ReactNode }) {
     })
   }, [])
 
+  const refreshIfNewDay = useCallback((uid: string) => {
+    if (loadedDay.current === null || loadedDay.current === new Date().toDateString()) return
+    loadMeals(uid)
+    loadWater(uid)
+  }, [loadMeals, loadWater])
+
   const undoWater = useCallback((uid?: string) => {
     const last = waterAddsRef.current[waterAddsRef.current.length - 1]
     if (last === undefined) return
@@ -294,6 +315,8 @@ function UserStore({ children }: { children: ReactNode }) {
       updateLoggedMeal,
       removeMeal,
       loadMeals,
+      mealsToday,
+      refreshIfNewDay,
       weeklyData,
       waterMl,
       addWater,

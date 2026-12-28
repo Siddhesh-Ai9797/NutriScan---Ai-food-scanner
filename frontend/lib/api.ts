@@ -100,7 +100,7 @@ export type ChatMessage = {
 
 export async function askCoach(
   message: string,
-  meals: LoggedMeal[],
+  meals: LoggedMeal[] | null,
   profile: UserProfile,
   userName: string,
   history: ChatMessage[] = [],
@@ -110,7 +110,8 @@ export async function askCoach(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       message,
-      meals: meals.map((m) => ({
+      meals_loaded: meals !== null,
+      meals: (meals ?? []).map((m) => ({
         name: m.name,
         calories: m.calories,
         protein: m.protein,
@@ -124,6 +125,8 @@ export async function askCoach(
       fitness_goal: profile.fitnessGoal,
       activity_level: profile.activityLevel,
       user_name: userName,
+      // The server knows the exact time. This tells it the time zone of the phone.
+      utc_offset_minutes: -new Date().getTimezoneOffset(),
       history: history.map((m) => ({
         role: m.role === "coach" ? "assistant" : "user",
         content: m.content.slice(0, 2000),

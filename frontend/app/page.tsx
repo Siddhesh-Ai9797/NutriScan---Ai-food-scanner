@@ -76,7 +76,7 @@ function AppShell({
 
   const {
     logMeal, updateLoggedMeal, totalCalories, streak,
-    profile, profileLoaded, loadMeals, loadProfile, loadWater, setNotice
+    profile, profileLoaded, loadMeals, loadProfile, loadWater, refreshIfNewDay, setNotice
   } = useStore()
 
   const { status: plan, reload: reloadPlan } = usePlan()
@@ -102,6 +102,17 @@ function AppShell({
       loadWater(user.uid)
     }
   }, [user.uid])
+
+  // Phones keep the app open for days. Start a new day at midnight, or when the user comes back.
+  useEffect(() => {
+    const check = () => refreshIfNewDay(user.uid)
+    const timer = setInterval(check, 60_000)
+    document.addEventListener("visibilitychange", check)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener("visibilitychange", check)
+    }
+  }, [user.uid, refreshIfNewDay])
 
   async function handleFile(file: File) {
     setScanState("scanning")
