@@ -3,6 +3,7 @@ Output guardrail, OpenAI wrapper costs, and the typed-name cache.
 """
 import asyncio
 import io
+from datetime import datetime
 
 import pytest
 from PIL import Image
@@ -158,6 +159,31 @@ def test_no_call_uses_settings_the_new_models_refuse(client, user_headers, monke
         assert not {"max_tokens", "temperature", "top_p", "stop"} & call.keys()
         assert call["model"].startswith("gpt-6")
         assert call["reasoning_effort"] == "none" and call["max_completion_tokens"] > 0
+
+
+@pytest.mark.parametrize("offset, expected", [
+    (-360, "It is Sunday, December 27, 2026, 11:31 PM where the user is."),    # Chicago
+    (330, "It is Monday, December 28, 2026, 11:01 AM where the user is."),     # Mumbai
+    (0, "It is Monday, December 28, 2026, 5:31 AM where the user is."),        # London
+    (None, "You do not know the user's local time."),
+])
+def test_coach_knows_the_local_date_and_time(client, user_headers, monkeypatch, offset, expected):
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2026, 12, 28, 5, 31, tzinfo=tz)
+    monkeypatch.setattr("routers.chat.datetime", Clock)
+    monkeypatch.setenv("OPENAI_API_KEY", "test")
+    calls = _fake_openai(monkeypatch, content="ok")
+    body = {"message": "hi", "meals": [], "utc_offset_minutes": offset}
+    assert client.post("/chat", json=body, headers=user_headers).status_code == 200
+    assert expected in calls[0]["messages"][0]["content"]
+
+
+def test_coach_refuses_an_impossible_time_zone(client, user_headers, monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "test")
+    body = {"message": "hi", "meals": [], "utc_offset_minutes": 5000}
+    assert client.post("/chat", json=body, headers=user_headers).status_code == 422
 
 
 def test_older_models_are_not_sent_the_new_setting(monkeypatch):

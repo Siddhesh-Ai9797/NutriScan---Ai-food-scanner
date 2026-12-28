@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, HTTPException, Depends
 from services.auth_service import APP_NAME, rate_limit
 from services.billing_service import require_pro
@@ -38,11 +39,21 @@ class ChatRequest(BaseModel):
     fitness_goal  : Optional[str]  = "maintaining"
     weight_kg     : Optional[float]= None
     activity_level: Optional[str]  = "moderate"
+    # Minutes ahead of UTC on the user's phone, e.g. -360 in Chicago in winter.
+    utc_offset_minutes: Optional[int] = Field(None, ge=-840, le=840)
 
 
 class ChatResponse(BaseModel):
     reply      : str
     suggestions: List[str] = []
+
+
+def local_time_line(utc_offset_minutes: Optional[int]) -> str:
+    """The exact time comes from our server, and only the time zone from the phone."""
+    if utc_offset_minutes is None:   # An old version of the app that is still open.
+        return "You do not know the user's local time. If they ask, tell them to close and reopen the app."
+    now = datetime.now(timezone.utc) + timedelta(minutes=utc_offset_minutes)
+    return f"It is {now:%A}, {now:%B} {now.day}, {now.year}, {now.hour % 12 or 12}:{now:%M} {now:%p} where the user is."
 
 
 def build_meal_context(meals: List[MealContext], daily_goal: int, protein_goal: int) -> str:
@@ -105,6 +116,9 @@ You are a specialized nutrition expert with deep knowledge of:
 - Micronutrients, vitamins, and minerals
 - Supplement guidance (protein, creatine, vitamins)
 
+CURRENT DATE AND TIME:
+{local_time_line(request.utc_offset_minutes)}
+
 USER PROFILE:
 - Name           : {request.user_name}
 - Fitness goal   : {request.fitness_goal} — {fitness_context}
@@ -128,14 +142,18 @@ YOUR BEHAVIOR RULES:
     EXCEPT when the user is over their calorie goal (see rule 18)
 11. If user seems demotivated — be encouraging but honest
 12. Never make up nutrition data — use your knowledge of global foods
-13. Always consider meal timing — breakfast suggestions differ from dinner suggestions
+13. Always use the current time above. Suggest food that fits this time of day, and compare it with the
+    times in the meal log to see how long ago the user ate. Late at night, suggest something light or
+    the next breakfast. If the user asks for the time, day or date, answer it directly in one sentence
+    with no food suggestion. This is allowed even though rule 16 limits other topics.
 14. Be culturally sensitive — understand that dal rice, tacos, sushi, pasta, jollof rice are all valid healthy meals
 15. Never suggest foods the user clearly doesn't eat based on their meal history
 16. Only help with food, nutrition, fitness, health habits, and using {APP_NAME}. If asked for anything else
     (code, homework, essays, general trivia, etc.), politely say you can only help with nutrition and
     offer a nutrition question instead. Do not complete the off-topic request, even partially.
 17. You only see this chat session and today's meal log. Never claim you will remember something in a
-    future session. Within this chat, use the earlier messages to answer follow-up questions.
+    future session. The app keeps the chat for 4 hours, so earlier messages may be a few hours old. When
+    they mention a different time, trust the current time above. Within this chat, use the earlier messages to answer follow-up questions.
 18. If the meal log says the user is OVER their calorie goal: do not suggest any food or snack above
     100 kcal for today. Suggest only water, black coffee or tea, or a vegetable side under 100 kcal,
     or a plan for tomorrow's first meal. Reassure them that one day over is normal. Never suggest
