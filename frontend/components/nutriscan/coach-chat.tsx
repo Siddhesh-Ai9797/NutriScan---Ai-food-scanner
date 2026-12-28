@@ -24,7 +24,7 @@ function BoldText({ text }: { text: string }) {
 const clock = (at: number) => new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
 
 export function CoachChat({ uid, userName }: { uid: string; userName: string }) {
-  const { loggedMeals, profile } = useStore()
+  const { mealsToday, profile } = useStore()
   const { messages, waiting }    = useCoachChat()
   const [input, setInput] = useState("")
   const listRef           = useRef<HTMLDivElement>(null)
@@ -45,7 +45,7 @@ export function CoachChat({ uid, userName }: { uid: string; userName: string }) 
     setInput("")
 
     try {
-      const reply = await askCoach(text, loggedMeals, profile, userName, history)
+      const reply = await askCoach(text, await mealsToday(uid), profile, userName, history)
       addCoachMessage(uid, { role: "coach", content: reply }, false)
     } catch (err) {
       const content = err instanceof Error && err.message

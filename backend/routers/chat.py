@@ -33,6 +33,7 @@ class ChatRequest(BaseModel):
     message       : str = Field(..., min_length=1, max_length=1000)
     history       : List[HistoryMessage] = Field(default_factory=list, max_length=10)
     meals         : List[MealContext]
+    meals_loaded  : bool           = True    # False when the app could not read the meal log.
     daily_goal    : int            = 2000
     protein_goal  : int            = 150
     user_name     : Optional[str]  = "User"
@@ -97,6 +98,9 @@ async def chat(request: ChatRequest):
         request.meals,
         request.daily_goal,
         request.protein_goal
+    ) if request.meals_loaded else (
+        "The app could not load today's meal log. You do not know what the user ate. Say this when it "
+        "matters, and ask them. Never say that they have eaten nothing."
     )
 
     fitness_context = {
@@ -129,7 +133,9 @@ USER PROFILE:
 {meal_context}
 
 YOUR BEHAVIOR RULES:
-1. Always analyze the user's actual meal log before answering
+1. Always analyze the user's actual meal log before answering. The log above is the newest one. Trust it over
+    earlier messages in this chat, because the user may have added, changed or deleted a meal since then.
+    If they ask what they ate today, list every meal in the log with its time and calories
 2. Identify the user's cuisine preference from their meal history and suggest foods from the same cuisine
 3. Give specific numbers — never vague advice like "eat more protein"
 4. Calculate remaining macros and suggest exact foods with calories and protein

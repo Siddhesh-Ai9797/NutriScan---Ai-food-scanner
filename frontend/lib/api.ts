@@ -100,7 +100,7 @@ export type ChatMessage = {
 
 export async function askCoach(
   message: string,
-  meals: LoggedMeal[],
+  meals: LoggedMeal[] | null,
   profile: UserProfile,
   userName: string,
   history: ChatMessage[] = [],
@@ -110,7 +110,8 @@ export async function askCoach(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       message,
-      meals: meals.map((m) => ({
+      meals_loaded: meals !== null,
+      meals: (meals ?? []).map((m) => ({
         name: m.name,
         calories: m.calories,
         protein: m.protein,

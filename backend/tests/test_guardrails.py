@@ -180,6 +180,21 @@ def test_coach_knows_the_local_date_and_time(client, user_headers, monkeypatch, 
     assert expected in calls[0]["messages"][0]["content"]
 
 
+def test_coach_is_told_what_the_user_ate(client, user_headers, monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "test")
+    calls = _fake_openai(monkeypatch, content="ok")
+    eggs = {"name": "eggs", "calories": 420, "protein": 25, "carbs": 30, "fat": 20,
+            "meal": "breakfast", "time": "Today, 08:20 AM"}
+    prompts = []
+    for body in ({"meals": [eggs]}, {"meals": []}, {"meals": [], "meals_loaded": False}):
+        client.post("/chat", json={"message": "hi", **body}, headers=user_headers)
+        prompts.append(calls[-1]["messages"][0]["content"])
+    assert "Today, 08:20 AM (breakfast): eggs | 420 kcal" in prompts[0]
+    assert "has not logged any meals today" in prompts[1]
+    assert "could not load today's meal log" in prompts[2]
+    assert "has not logged any meals today" not in prompts[2]
+
+
 def test_coach_refuses_an_impossible_time_zone(client, user_headers, monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "test")
     body = {"message": "hi", "meals": [], "utc_offset_minutes": 5000}
