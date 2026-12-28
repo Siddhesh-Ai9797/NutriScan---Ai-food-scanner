@@ -17,13 +17,6 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
-      - name: Make the Xcode project
-        working-directory: ios
-        run: |
-          brew install xcodegen
-          xcodegen
-          xcodebuild -version
-
       - name: Open the app on a simulated iPhone
         working-directory: ios
         run: |
