@@ -1,0 +1,62 @@
+name: iPhone app
+
+# Pull requests: builds the app, opens it on a simulated iPhone and keeps a picture.
+# Run by hand from the Actions tab: also sends the app to TestFlight, once the Apple secrets are set.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Open the app on a simulated iPhone
+        working-directory: ios
+        run: |
+          DEVICE=$(xcrun simctl list devices available -j | python3 -c "import json,sys;print([d['udid'] for r in json.load(sys.stdin)['devices'].values() for d in r if d['name'].startswith('iPhone 1')][-1])")
+          xcodebuild -project Platewink.xcodeproj -scheme Platewink -configuration Debug \
+            -destination "id=$DEVICE" -derivedDataPath build CODE_SIGNING_ALLOWED=NO build -quiet
+          xcrun simctl bootstatus "$DEVICE" -b
+          xcrun simctl install "$DEVICE" build/Build/Products/Debug-iphonesimulator/Platewink.app
+          xcrun simctl launch "$DEVICE" com.siddheshpatil.platewink.test
+          sleep 30
+          xcrun simctl io "$DEVICE" screenshot iphone.png
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: platewink-iphone-picture
+          path: ios/iphone.png
+
+      - name: Send to TestFlight
+        if: github.event_name == 'workflow_dispatch'
+        working-directory: ios
+        env:
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          KEY_ID: ${{ secrets.APPLE_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APPLE_ISSUER_ID }}
+          PRIVATE_KEY: ${{ secrets.APPLE_PRIVATE_KEY }}
+        run: |
+          if [ -z "$TEAM_ID" ] || [ -z "$KEY_ID" ] || [ -z "$ISSUER_ID" ] || [ -z "$PRIVATE_KEY" ]; then
+            echo "::error::Set the four Apple secrets first. docs/LAUNCH.md explains how."
+            exit 1
+          fi
+          KEY="$RUNNER_TEMP/AuthKey_$KEY_ID.p8"
+          printf '%s\n' "$PRIVATE_KEY" > "$KEY"
+          AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID")
+          xcodebuild -project Platewink.xcodeproj -scheme Platewink -configuration Release \
+            -destination "generic/platform=iOS" -archivePath build/Platewink.xcarchive \
+            DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" "${AUTH[@]}" archive -quiet
+          plutil -create xml1 export.plist
+          plutil -insert method -string app-store-connect export.plist
+          plutil -insert destination -string upload export.plist
+          plutil -insert teamID -string "$TEAM_ID" export.plist
+          xcodebuild -exportArchive -archivePath build/Platewink.xcarchive -exportOptionsPlist export.plist \
+            -exportPath build/export "${AUTH[@]}"
+          rm -f "$KEY"

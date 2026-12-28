@@ -33,3 +33,5 @@ android/app/build/
 android/local.properties
 *.keystore
 *.jks
+ios/build/
+xcuserdata/

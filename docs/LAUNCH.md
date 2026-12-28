@@ -67,6 +67,17 @@ The app reads the price from Stripe and Google Play, so set the same price in bo
 4. Run the **Android app** workflow from the Actions tab and download the `.aab` file.
 5. Upload it to a closed test in Play Console. Copy the SHA-256 fingerprints of the app signing key and the upload key into `ANDROID_CERT_SHA256` on Vercel, separated by a comma, and redeploy. Until then the app shows a browser address bar and cannot take payments.
 
+### iPhone
+
+The iPhone app is in `ios/`. It shows the live website full screen, like the Android app, so changes to the website need no new upload. Payments are off inside it, because Apple only allows its own payment system there and that is not built yet.
+
+1. Join the Apple Developer Program at https://developer.apple.com/programs/enroll/. It costs $99 a year.
+2. In App Store Connect, make a new app with the bundle id `com.siddheshpatil.platewink`. Register that id first under Certificates, Identifiers and Profiles.
+3. In App Store Connect, open Users and Access, then Integrations. Make a team API key with the Admin role and download it. Apple lets you download it only once.
+4. In GitHub, add the secrets `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_ISSUER_ID` and `APPLE_PRIVATE_KEY` (the whole text of the downloaded file).
+5. Run the **iPhone app** workflow from the Actions tab. It sends the app to TestFlight.
+6. Install the TestFlight app on your iPhone, add yourself as an internal tester, and install Platewink from there. A TestFlight build works for 90 days.
+
 ## 5. Store listing
 
 **Name:** Platewink: AI Food Scanner
