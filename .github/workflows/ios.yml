@@ -12,7 +12,11 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-14, macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - name: Make the Xcode project
@@ -36,11 +40,11 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: platewink-iphone-picture
+          name: picture-${{ matrix.os }}
           path: ios/iphone.png
 
       - name: Save the project
         run: |
           git config user.name bot; git config user.email bot@users.noreply.github.com
           git checkout -q --orphan ios-preview-picture; git rm -rqf --cached . ; git add -f ios/iphone.png ios/Platewink.xcodeproj ios/Platewink/Info.plist
-          git commit -qm "Project"; git push -qf origin ios-preview-picture
+          git commit -qm "Project"; git push -qf origin ios-preview-picture-${{ matrix.os }}
