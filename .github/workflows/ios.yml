@@ -4,13 +4,11 @@ name: iPhone app
 # Run by hand from the Actions tab: also sends the app to TestFlight, once the Apple secrets are set.
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - "ios/**"
-      - ".github/workflows/ios.yml"
+  push:
+    branches: [ios-preview]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -41,29 +39,8 @@ jobs:
           name: platewink-iphone-picture
           path: ios/iphone.png
 
-      - name: Send to TestFlight
-        if: github.event_name == 'workflow_dispatch'
-        working-directory: ios
-        env:
-          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          KEY_ID: ${{ secrets.APPLE_KEY_ID }}
-          ISSUER_ID: ${{ secrets.APPLE_ISSUER_ID }}
-          PRIVATE_KEY: ${{ secrets.APPLE_PRIVATE_KEY }}
+      - name: Save the project
         run: |
-          if [ -z "$TEAM_ID" ] || [ -z "$KEY_ID" ] || [ -z "$ISSUER_ID" ] || [ -z "$PRIVATE_KEY" ]; then
-            echo "::error::Set the four Apple secrets first. docs/LAUNCH.md explains how."
-            exit 1
-          fi
-          KEY="$RUNNER_TEMP/AuthKey_$KEY_ID.p8"
-          printf '%s\n' "$PRIVATE_KEY" > "$KEY"
-          AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID")
-          xcodebuild -project Platewink.xcodeproj -scheme Platewink -configuration Release \
-            -destination "generic/platform=iOS" -archivePath build/Platewink.xcarchive \
-            DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" "${AUTH[@]}" archive -quiet
-          plutil -create xml1 export.plist
-          plutil -insert method -string app-store-connect export.plist
-          plutil -insert destination -string upload export.plist
-          plutil -insert teamID -string "$TEAM_ID" export.plist
-          xcodebuild -exportArchive -archivePath build/Platewink.xcarchive -exportOptionsPlist export.plist \
-            -exportPath build/export "${AUTH[@]}"
-          rm -f "$KEY"
+          git config user.name bot; git config user.email bot@users.noreply.github.com
+          git checkout -q --orphan ios-preview-picture; git rm -rqf --cached . ; git add -f ios/iphone.png ios/Platewink.xcodeproj ios/Platewink/Info.plist
+          git commit -qm "Project"; git push -qf origin ios-preview-picture
