@@ -1,4 +1,4 @@
-# XcodeGen turns this file into the Xcode project: run "xcodegen" in this folder.
+# XcodeGen makes Platewink.xcodeproj from this file. Run "xcodegen" in this folder after a change here.
 name: Platewink
 options:
   bundleIdPrefix: com.siddheshpatil
@@ -18,6 +18,11 @@ targets:
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_STYLE: Automatic
+      configs:
+        # Running from Xcode uses its own id, so a free Apple account never takes the real one.
+        Debug:
+          PRODUCT_BUNDLE_IDENTIFIER: com.siddheshpatil.platewink.test
     info:
       path: Platewink/Info.plist
       properties:

@@ -33,5 +33,5 @@ android/app/build/
 android/local.properties
 *.keystore
 *.jks
-ios/*.xcodeproj
-ios/Platewink/Info.plist
+ios/build/
+xcuserdata/

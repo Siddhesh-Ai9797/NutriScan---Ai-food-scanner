@@ -32,7 +32,7 @@ jobs:
             -destination "id=$DEVICE" -derivedDataPath build CODE_SIGNING_ALLOWED=NO build -quiet
           xcrun simctl bootstatus "$DEVICE" -b
           xcrun simctl install "$DEVICE" build/Build/Products/Debug-iphonesimulator/Platewink.app
-          xcrun simctl launch "$DEVICE" com.siddheshpatil.platewink
+          xcrun simctl launch "$DEVICE" com.siddheshpatil.platewink.test
           sleep 30
           xcrun simctl io "$DEVICE" screenshot iphone.png
 
