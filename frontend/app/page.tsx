@@ -245,7 +245,7 @@ function AppShell({
                 onCorrected={handleCorrected}
               />
             ))}
-          {tab === "coach" && <CoachChat userName={firstName} />}
+          {tab === "coach" && <CoachChat uid={user.uid} userName={firstName} />}
         </div>
 
         {tab === "today" && (

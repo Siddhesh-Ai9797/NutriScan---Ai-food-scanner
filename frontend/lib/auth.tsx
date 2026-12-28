@@ -21,6 +21,7 @@ import {
   type User,
 } from "firebase/auth"
 import { apiFetch, throwIfFailed } from "./api"
+import { forgetCoachChats, openCoachChat } from "./coach-history"
 import { auth } from "./firebase"
 
 type AuthState = {
@@ -46,6 +47,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (u) => {
+      if (u) openCoachChat(u.uid)
+      else forgetCoachChats()
       setUser(u)
       setLoading(false)
     })
