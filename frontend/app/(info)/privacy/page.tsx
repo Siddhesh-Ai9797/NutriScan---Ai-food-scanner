@@ -44,7 +44,8 @@ export default function PrivacyPage() {
 
       <h2>How long we keep it</h2>
       <p>
-        We keep your data until you delete it or your account. Menu photos are not stored by us. When you delete a
+        We keep your data until you delete it or your account. Your NutriCoach chat is saved only on your own device.
+        Messages older than 4 hours are removed when you open the app, and signing out removes the whole chat. Menu photos are not stored by us. When you delete a
         meal, we delete its photo too. When you delete your account, we delete your photos, food labels, meals,
         water log, goals and plan record. A model that has already learned from a photo cannot unlearn it, but the
         model does not contain the photo. Payment companies keep the records the law requires.
